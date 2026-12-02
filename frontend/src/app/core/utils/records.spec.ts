@@ -4,6 +4,7 @@ import {
   createFlashHighlight,
   highlightRequestFor,
   idsWithUnregisteredGap,
+  inlineGaps,
   isoDaysAgo,
   notificationTarget,
   parseHighlightRequest,
@@ -80,6 +81,79 @@ describe('idsWithUnregisteredGap', () => {
   it('con un solo registro no hay separadores que marcar', () => {
     const ids = idsWithUnregisteredGap([{ id: 'trip-1', minKm: 1000, maxKm: 1045 }]);
     expect(ids.size).toBe(0);
+  });
+});
+
+describe('inlineGaps', () => {
+  it('devuelve el rango sin registrar y el registro que lo precede', () => {
+    const gaps = inlineGaps([
+      { id: 'trip-2', minKm: 1000, maxKm: 1045 },
+      // entre 1000 y 800 nadie anotó nada
+      { id: 'trip-1', minKm: 800, maxKm: 800 },
+    ]);
+    expect(gaps).toEqual([
+      {
+        id: 'gap-trip-1-trip-2',
+        afterRecordId: 'trip-2',
+        belowRecordId: 'trip-1',
+        gapStartKm: 800,
+        gapEndKm: 1000,
+        gapSize: 200,
+      },
+    ]);
+  });
+
+  it('no devuelve nada cuando los tramos son continuos', () => {
+    const gaps = inlineGaps([
+      { id: 'trip-2', minKm: 1000, maxKm: 1045 },
+      { id: 'trip-1', minKm: 955, maxKm: 1000 },
+      { id: 'trip-0', minKm: 900, maxKm: 955 },
+    ]);
+    expect(gaps).toEqual([]);
+  });
+
+  it('detecta el bache también cuando la carga parte en un punto medio', () => {
+    const gaps = inlineGaps([
+      { id: 'fuel-9', minKm: 1100, maxKm: 1100 },
+      { id: 'trip-2', minKm: 1000, maxKm: 1045 },
+    ]);
+    expect(gaps).toEqual([
+      {
+        id: 'gap-trip-2-fuel-9',
+        afterRecordId: 'fuel-9',
+        belowRecordId: 'trip-2',
+        gapStartKm: 1045,
+        gapEndKm: 1100,
+        gapSize: 55,
+      },
+    ]);
+  });
+
+  it('ordena los registros por km aunque vengan desordenados', () => {
+    const gaps = inlineGaps([
+      { id: 'trip-1', minKm: 800, maxKm: 800 },
+      { id: 'trip-2', minKm: 1000, maxKm: 1045 },
+    ]);
+    expect(gaps.map((g) => g.afterRecordId)).toEqual(['trip-2']);
+  });
+
+  it('ignora el ruido de redondeo (misma tolerancia que la barrita ámbar)', () => {
+    const gaps = inlineGaps([
+      { id: 'trip-1', minKm: 1000, maxKm: 1045 },
+      { id: 'trip-0', minKm: 999.8, maxKm: 1000 },
+    ]);
+    expect(gaps).toEqual([]);
+  });
+
+  it('marca los mismos ids que idsWithUnregisteredGap', () => {
+    const ranges = [
+      { id: 'fuel-9', minKm: 1100, maxKm: 1100 },
+      { id: 'trip-2', minKm: 1000, maxKm: 1045 },
+      { id: 'trip-1', minKm: 800, maxKm: 800 },
+    ];
+    expect(new Set(inlineGaps(ranges).map((g) => g.afterRecordId))).toEqual(
+      idsWithUnregisteredGap(ranges),
+    );
   });
 });
 

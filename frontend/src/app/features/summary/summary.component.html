@@ -48,33 +48,66 @@
     @if (recentRecords().length === 0) {
       <p class="muted">No hay registros en los últimos 7 días.</p>
     } @else {
-      <div
-        class="records-list"
-        role="region"
-        aria-labelledby="recent-records-title"
-        tabindex="0"
-      >
-        @for (record of recentRecords(); track record.id) {
-          <button
-            class="record-row"
-            type="button"
-            [class.clickable]="record.clickable"
-            [class.gap-after]="gapAfterIds().has(record.id)"
-            [class.highlighted]="record.id === highlightedKey()"
-            [id]="'record-' + record.id"
-            [disabled]="!record.clickable"
-            (click)="onRecordClick(record)"
-          >
-            <span class="record-left">
-              <span class="badge">{{ record.date | date: 'dd/MM' }}</span>
-              <span class="record-icon">{{ record.type === 'fuel' ? '⛽' : '📍' }}</span>
-              <span class="muted">{{ record.userName }} · {{ record.label }}</span>
-            </span>
-            @if (record.clickable) {
-              <span class="edit-hint">{{ record.type === 'fuel' ? '👁️' : '✏️' }}</span>
+      <div class="records-wrap" [class.is-scrolling]="listScrolling()">
+        <div
+          class="records-list"
+          #recordsList
+          role="region"
+          aria-labelledby="recent-records-title"
+          tabindex="0"
+          (scroll)="onListScroll()"
+        >
+          @for (row of recordRows(); track row.id) {
+            @if (row.kind === 'record') {
+              <button
+                class="record-row"
+                type="button"
+                [class.clickable]="row.record.clickable"
+                [class.gap-after]="row.gapLine"
+                [class.highlighted]="row.record.id === highlightedKey()"
+                [id]="'record-' + row.record.id"
+                [disabled]="!row.record.clickable"
+                (click)="onRecordClick(row.record)"
+              >
+                <span class="record-left">
+                  <span class="badge">{{ row.record.date | date: 'dd/MM' }}</span>
+                  <span class="record-icon">{{ row.record.type === 'fuel' ? '⛽' : '📍' }}</span>
+                  <span class="muted">{{ row.record.userName }} · {{ row.record.label }}</span>
+                </span>
+                @if (row.record.clickable) {
+                  <span class="edit-hint">{{ row.record.type === 'fuel' ? '👁️' : '✏️' }}</span>
+                }
+              </button>
+            } @else {
+              <!-- Mismo hueco que el historial, pero insertado entre las filas
+                   de los últimos registros: un toque y abre el form con el rango
+                   precargado, sin entrar al historial. -->
+              <button class="gap-row" type="button" (click)="onGapClick(row.gap)">
+                <span class="gap-main">
+                  <span class="gap-range">
+                    <strong>{{ row.gap.gapStartKm | argNumber }}</strong> →
+                    <strong>{{ row.gap.gapEndKm | argNumber }}</strong> km
+                  </span>
+                  <span class="gap-context muted">
+                    {{ row.gap.gapSize | argNumber }} km sin registrar
+                  </span>
+                </span>
+                <span class="gap-action">+ Registrar</span>
+              </button>
             }
-          </button>
-        }
+          }
+        </div>
+        <!-- Barrita de scroll propia: la barra nativa está oculta, así el
+             fondo de las filas llega siempre al borde. Va DENTRO de la caja
+             (superpuesta). En mobile se ve siempre que haya scroll; en PC,
+             solo mientras el usuario hace scroll. -->
+        <span
+          class="scroll-thumb"
+          [class.list-has-overflow]="listHasOverflow()"
+          [style.top.px]="thumbTop()"
+          [style.height.px]="thumbHeight()"
+          aria-hidden="true"
+        ></span>
       </div>
     }
 
