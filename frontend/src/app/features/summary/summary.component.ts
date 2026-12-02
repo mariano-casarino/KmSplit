@@ -436,7 +436,7 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
     const el = this.recordsList?.nativeElement;
     if (!el) return;
 
-    const { scrollTop, scrollHeight, clientHeight } = el;
+    const { scrollHeight, clientHeight } = el;
     const overflow = scrollHeight > clientHeight;
     this.listHasOverflow.set(overflow);
 
@@ -446,6 +446,12 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    // iOS deja el scrollTop en negativo (o más allá del máximo) mientras el
+    // usuario hace el rebote: sin clampear, la barrita se escapaba del
+    // recuadro de la caja al forzar arriba del inicio o abajo del final.
+    const maxScroll = scrollHeight - clientHeight;
+    const scrollTop = Math.min(Math.max(el.scrollTop, 0), maxScroll);
+
     // 2px de resguardo arriba y abajo: la barrita no se mete en las esquinas
     // redondeadas de la caja (queda siempre adentro del borde).
     const pad = 2;
@@ -454,7 +460,6 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
       track,
       Math.max(24, Math.round((clientHeight / scrollHeight) * track)),
     );
-    const maxScroll = scrollHeight - clientHeight;
     const top =
       pad +
       (maxScroll > 0 ? Math.round((scrollTop / maxScroll) * (track - height)) : 0);
