@@ -42,26 +42,63 @@ export interface RecordKmRange {
 /** Tolerancia para no marcar ruido de redondeo como "hueco". */
 const GAP_TOLERANCE_KM = 0.5;
 
+/** Un tramo de km sin registrar entre dos registros consecutivos de una lista. */
+export interface InlineGap {
+  /** Clave única del hueco (para track en templates y para el DOM). */
+  id: string;
+  /** Clave del registro de arriba: su separador inferior marca el hueco. */
+  afterRecordId: string;
+  /** Clave del registro de abajo: donde empieza el tramo sin registrar. */
+  belowRecordId: string;
+  /** Km en el que empieza el tramo (donde termina el registro de abajo). */
+  gapStartKm: number;
+  /** Km en el que termina el tramo (donde empieza el registro de arriba). */
+  gapEndKm: number;
+  /** Tamaño del tramo en km. */
+  gapSize: number;
+}
+
 /**
- * Devuelve el Set de ids cuyo separador inferior (la línea que lo divide del
- * registro siguiente) tiene kilómetros sin registrar: cuando el registro de
- * arriba empieza en un km más alto del que termina el de abajo, ese tramo
- * intermedio es km que nadie anotó.
+ * Los huecos de km sin registrar ENTRE los registros de la lista: cuando el
+ * registro de arriba empieza en un km más alto del que termina el de abajo,
+ * ese tramo intermedio es km que nadie anotó.
  *
  * Los puntos llegan en cualquier orden: se ordenan de mayor a menor km, que es
- * como los muestran el resumen y el historial.
+ * como los muestran el resumen y el historial. Solo se emiten huecos cuyos
+ * DOS extremos están en la lista: lo que se va más allá del último registro
+ * visible no es "entre los registros de acá".
  */
-export function idsWithUnregisteredGap(ranges: RecordKmRange[]): Set<string> {
+export function inlineGaps(ranges: readonly RecordKmRange[]): InlineGap[] {
   const sorted = [...ranges].sort((a, b) => b.minKm - a.minKm);
-  const ids = new Set<string>();
+  const gaps: InlineGap[] = [];
 
   for (let i = 0; i < sorted.length - 1; i++) {
-    if (sorted[i].minKm - sorted[i + 1].maxKm > GAP_TOLERANCE_KM) {
-      ids.add(sorted[i].id);
+    const above = sorted[i];
+    const below = sorted[i + 1];
+    const gapSize = above.minKm - below.maxKm;
+    if (gapSize > GAP_TOLERANCE_KM) {
+      gaps.push({
+        id: `gap-${below.id}-${above.id}`,
+        afterRecordId: above.id,
+        belowRecordId: below.id,
+        gapStartKm: below.maxKm,
+        gapEndKm: above.minKm,
+        gapSize,
+      });
     }
   }
 
-  return ids;
+  return gaps;
+}
+
+/**
+ * Devuelve el Set de ids cuyo separador inferior (la línea que lo divide del
+ * registro siguiente) tiene kilómetros sin registrar. Es la misma detección
+ * que `inlineGaps`, reducida a los ids: alimenta la barrita ámbar de las
+ * listas del resumen y del historial.
+ */
+export function idsWithUnregisteredGap(ranges: readonly RecordKmRange[]): Set<string> {
+  return new Set(inlineGaps(ranges).map((gap) => gap.afterRecordId));
 }
 
 /* ------------------------------------------------------------------ *

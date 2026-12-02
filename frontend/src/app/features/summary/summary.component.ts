@@ -1,10 +1,16 @@
 import { CommonModule } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnDestroy,
   OnInit,
+  ViewChild,
+  afterNextRender,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -28,6 +34,7 @@ import { formatKm, formatMoney } from '../../core/utils/format-args';
 import {
   createFlashHighlight,
   idsWithUnregisteredGap,
+  inlineGaps,
   isoDaysAgo,
   parseHighlightRequest,
   recordKey,
@@ -35,6 +42,7 @@ import {
   recordViewToOpen,
   resolveHighlightKey,
   WEEK_DAYS,
+  type InlineGap,
 } from '../../core/utils/records';
 
 type PeriodKey = 'semana' | 'mes' | '3meses';
@@ -52,6 +60,12 @@ interface RecentRecord {
   clickable: boolean;
 }
 
+/** Fila de la lista "Últimos registros": un registro, o un hueco de km sin
+ *  registrar entre dos de ellos (mismo criterio que el historial). */
+type SummaryRow =
+  | { kind: 'record'; id: string; record: RecentRecord; gapLine: boolean }
+  | { kind: 'gap'; id: string; gap: InlineGap };
+
 @Component({
   selector: 'app-summary',
   standalone: true,
@@ -67,7 +81,7 @@ interface RecentRecord {
   styleUrl: './summary.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SummaryComponent implements OnInit, OnDestroy {
+export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private vehicleService = inject(VehicleService);
@@ -102,6 +116,34 @@ export class SummaryComponent implements OnInit, OnDestroy {
   /** Ids de los registros cuyo separador inferior tiene km sin registrar:
    *  esa línea de la lista se pinta de naranja. */
   readonly gapAfterIds = signal<Set<string>>(new Set());
+
+  /** Barrita de scroll propia, superpuesta DENTRO de la caja de "Últimos
+   *  registros": la barra nativa está oculta (su canaleta en PC y su
+   *  scrollbar overlay en mobile recortaban el fondo de las filas y la banda
+   *  del hueco no llegaba al borde).
+   *  - Android/iOS: se ve todo el tiempo que haya scroll (6+ registros);
+   *    si entran todos los registros, no aparece.
+   *  - PC: solo mientras el usuario está scrolleando (la barra del sistema
+   *    no se puede volver "transitoria" con CSS en escritorio). */
+  readonly thumbTop = signal(0);
+  readonly thumbHeight = signal(0);
+  readonly listHasOverflow = signal(false);
+  readonly listScrolling = signal(false);
+
+  @ViewChild('recordsList') private recordsList?: ElementRef<HTMLDivElement>;
+
+  private readonly injector = inject(Injector);
+  private listResizeObserver?: ResizeObserver;
+  private thumbHideTimer?: ReturnType<typeof setTimeout>;
+
+  /** Las filas pueden cambiar sin que la caja cambie de tamaño (carga
+   *  inicial, regreso desde otra pantalla): ResizeObserver no se entera
+   *  porque el alto está fijado con max-height, así que se vuelve a medir la
+   *  barrita después de pintar. */
+  private readonly rowsEffect = effect(() => {
+    this.recordRows();
+    afterNextRender(() => this.syncThumb(), { injector: this.injector });
+  });
 
   private currentUserId = signal(0);
   private periodDays: Record<PeriodKey, number> = { semana: 7, mes: 30, '3meses': 90 };
@@ -160,8 +202,20 @@ export class SummaryComponent implements OnInit, OnDestroy {
     });
   }
 
+  ngAfterViewInit(): void {
+    this.syncThumb();
+    const el = this.recordsList?.nativeElement;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      // si cambia el tamaño de la caja (p. ej. la ventana), se vuelve a medir
+      this.listResizeObserver = new ResizeObserver(() => this.syncThumb());
+      this.listResizeObserver.observe(el);
+    }
+  }
+
   ngOnDestroy(): void {
     this.flashHighlight.clear();
+    this.listResizeObserver?.disconnect();
+    clearTimeout(this.thumbHideTimer);
   }
 
   // El backend ya devuelve los settlements ordenados por -created_at,
@@ -224,6 +278,59 @@ export class SummaryComponent implements OnInit, OnDestroy {
       if (a.sortKey !== b.sortKey) return b.sortKey - a.sortKey;
       return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
     });
+  });
+
+  /**
+   * Los últimos registros con los huecos de km sin registrar insertados
+   * EXACTAMENTE entre las filas que los tienen, como en el historial: así se
+   * cargan desde acá mismo sin entrar al historial.
+   *
+   * Los huecos se detectan sobre TODOS los registros (igual que la barrita
+   * naranja), pero la banda solo se muestra si los DOS extremos están en la
+   * lista de los últimos 7 días: si un registro más viejo cae en el medio,
+   * el rango de la banda sería falso. Como la lista vive en un box con
+   * scroll, agregar filas no le quita espacio al resto de la pantalla.
+   *
+   * `gapLine` decide dónde vive la barrita naranja de ese registro: si le
+   * sigue una banda, la línea se "muda" al pie de la banda (debajo de los km
+   * sin registrar); si no, queda en su separador de siempre.
+   */
+  readonly recordRows = computed<SummaryRow[]>(() => {
+    const records = this.recentRecords();
+    const recentIds = new Set(records.map((r) => r.id));
+
+    const gapAfter = new Map<string, InlineGap>(
+      inlineGaps([
+        ...this.trips().map((t) => ({
+          id: recordKey('trip', t.id),
+          minKm: t.start_km,
+          maxKm: t.end_km,
+        })),
+        ...this.fuelLoads().map((f) => ({
+          id: recordKey('fuel', f.id),
+          minKm: f.odometer_km,
+          maxKm: f.odometer_km,
+        })),
+      ])
+        .filter((g) => recentIds.has(g.afterRecordId) && recentIds.has(g.belowRecordId))
+        .map((gap) => [gap.afterRecordId, gap]),
+    );
+
+    const globalGapLines = this.gapAfterIds();
+
+    const rows: SummaryRow[] = [];
+    for (const record of records) {
+      const hasBand = gapAfter.has(record.id);
+      rows.push({
+        kind: 'record',
+        id: record.id,
+        record,
+        gapLine: globalGapLines.has(record.id) && !hasBand,
+      });
+      const gap = gapAfter.get(record.id);
+      if (gap) rows.push({ kind: 'gap', id: gap.id, gap });
+    }
+    return rows;
   });
 
   /**
@@ -303,6 +410,58 @@ export class SummaryComponent implements OnInit, OnDestroy {
         queryParams: { from: 'resumen' },
       });
     }
+  }
+
+  /** Abre el form de viaje con el km inicial y final del hueco ya prefijados
+   *  (?kmInicio= & kmFin=), igual que en el historial. Al guardar, vuelve al
+   *  resumen (returnTo), sin pasar por el historial. */
+  onGapClick(gap: InlineGap): void {
+    this.router.navigate(['/vehiculo', this.vehicleId, 'viaje'], {
+      queryParams: { returnTo: 'resumen', kmInicio: gap.gapStartKm, kmFin: gap.gapEndKm },
+    });
+  }
+
+  /** La lista scrolleó: recalcula la barrita y, en PC, la mantiene visible
+   *  1 segundo desde el último movimiento (mientras el usuario hace scroll). */
+  onListScroll(): void {
+    this.syncThumb();
+    this.listScrolling.set(true);
+    clearTimeout(this.thumbHideTimer);
+    this.thumbHideTimer = setTimeout(() => this.listScrolling.set(false), 1000);
+  }
+
+  /** Posición y alto de la barrita overlay según el scroll actual. Si no hay
+   *  scroll (5 registros entran todos), no hay barrita. */
+  private syncThumb(): void {
+    const el = this.recordsList?.nativeElement;
+    if (!el) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const overflow = scrollHeight > clientHeight;
+    this.listHasOverflow.set(overflow);
+
+    if (!overflow) {
+      this.thumbTop.set(0);
+      this.thumbHeight.set(0);
+      return;
+    }
+
+    // 2px de resguardo arriba y abajo: la barrita no se mete en las esquinas
+    // redondeadas de la caja (queda siempre adentro del borde).
+    const pad = 2;
+    const track = clientHeight - pad * 2;
+    const height = Math.min(
+      track,
+      Math.max(24, Math.round((clientHeight / scrollHeight) * track)),
+    );
+    const maxScroll = scrollHeight - clientHeight;
+    const top =
+      pad +
+      (maxScroll > 0 ? Math.round((scrollTop / maxScroll) * (track - height)) : 0);
+
+    // +1: el top del wrap es el borde de 1px; el área útil empieza después
+    this.thumbTop.set(top + 1);
+    this.thumbHeight.set(height);
   }
 
   /** Km por integrante en el período elegido (semana / mes / 3 meses).
