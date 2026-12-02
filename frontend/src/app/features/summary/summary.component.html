@@ -97,6 +97,13 @@
             }
           }
         </div>
+        <!-- Riel de la barrita: la parte que el thumb no cubre, en gris
+             clarito. Va debajo del thumb y sigue su misma visibilidad. -->
+        <span
+          class="scroll-track"
+          [class.list-has-overflow]="listHasOverflow()"
+          aria-hidden="true"
+        ></span>
         <!-- Barrita de scroll propia: la barra nativa está oculta, así el
              fondo de las filas llega siempre al borde. Va DENTRO de la caja
              (superpuesta). En mobile se ve siempre que haya scroll; en PC,

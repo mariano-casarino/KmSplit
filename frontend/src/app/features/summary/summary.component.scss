@@ -84,18 +84,23 @@
 }
 
 /* Contenedor de la caja: la barrita se posiciona contra este wrap (mide
-   igual que la caja, sin padding) y queda superpuesta adentro del borde. */
+   igual que la caja, sin padding) y queda superpuesta adentro del borde.
+   overflow: hidden es la red de seguridad para que NADA pueda dibujarse
+   fuera de la caja (el clamp de syncThumb ya evita que la barrita se
+   escape con el rebote de iOS). */
 .records-wrap {
   position: relative;
   margin-bottom: 16px;
+  overflow: hidden;
 }
 
-/* Barrita de scroll propia, DENTRO de la caja (la barra nativa está
+/* Barrita de scroll propia + riel, DENTRO de la caja (la barra nativa está
    oculta). Comportamiento según dispositivo:
    - Android/iOS ((hover: none) / (pointer: coarse)): se ve todo el tiempo
      que haya scroll; si entran todos los registros, no aparece.
    - PC: solo mientras el usuario hace scroll; al frenar un segundo, se
      esconde (la barra del sistema no se puede volver transitoria con CSS). */
+.scroll-track,
 .scroll-thumb {
   position: absolute;
   /* 4px desde el borde exterior: con 1px de borde + 6px de ancho queda
@@ -104,23 +109,40 @@
   right: 4px;
   width: 6px;
   border-radius: 999px;
-  background: var(--gray-500);
   opacity: 0;
   /* no intercepta clicks ni hover de las filas */
   pointer-events: none;
-  z-index: 2;
   transition: opacity 0.25s ease;
 }
 
+/* Riel: la parte que el thumb no cubre, en un gris clarito. Queda debajo
+   del thumb (z-index menor) y ocupa el mismo tramo con 2px de resguardo
+   arriba y abajo. */
+.scroll-track {
+  top: 3px;
+  bottom: 3px;
+  background: var(--gray-300);
+  z-index: 1;
+}
+
+/* Thumb: el indicador de la posición, con el azul de la app. */
+.scroll-thumb {
+  /* color de la app (azul primario), no el gris genérico del sistema */
+  background: var(--blue-500);
+  z-index: 2;
+}
+
 @media (hover: none), (pointer: coarse) {
+  .scroll-track.list-has-overflow,
   .scroll-thumb.list-has-overflow {
-    opacity: 0.75;
+    opacity: 0.65;
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .records-wrap.is-scrolling .scroll-track,
   .records-wrap.is-scrolling .scroll-thumb {
-    opacity: 0.75;
+    opacity: 0.65;
   }
 }
 
