@@ -83,4 +83,11 @@ describe('TripService (cache de listByVehicle)', () => {
     service.listByVehicle(2).subscribe();
     expect(http.match(`${tripsUrl}?vehicle=2`)).toEqual([]);
   });
+
+  it('delete() manda un DELETE al viaje', () => {
+    service.delete(7).subscribe();
+    const req = http.expectOne(`${tripsUrl}7/`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

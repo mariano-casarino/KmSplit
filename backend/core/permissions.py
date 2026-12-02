@@ -11,9 +11,9 @@ def get_membership(user, group):
 
 class CanEditTrip(permissions.BasePermission):
     """
-    Un member solo puede editar sus propios viajes.
-    Un admin/owner puede editar los viajes de cualquier integrante del grupo.
-    (No se permite borrar viajes, solo editarlos — decisión de trazabilidad.)
+    Un member solo puede editar o eliminar sus propios viajes.
+    Un admin/owner puede editar o eliminar los viajes de cualquier integrante
+    del grupo (eliminar es el atajo para deshacer una carga equivocada).
     """
 
     def has_object_permission(self, request, view, obj):

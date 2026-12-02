@@ -75,6 +75,33 @@ class TestTripPermissions:
         response = client.patch(f"/api/trips/{trip.id}/", {"end_km": 1020})
         assert response.status_code == 200
 
+    def test_member_cannot_delete_others_trip(self, family, vehicle):
+        trip = Trip.objects.create(
+            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
+            start_km=1000, end_km=1010,
+        )
+        response = auth_client(family["member"]).delete(f"/api/trips/{trip.id}/")
+        assert response.status_code == 403
+        assert Trip.objects.filter(pk=trip.id).exists()
+
+    def test_admin_can_delete_others_trip(self, family, vehicle):
+        trip = Trip.objects.create(
+            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
+            start_km=1000, end_km=1010,
+        )
+        response = auth_client(family["admin"]).delete(f"/api/trips/{trip.id}/")
+        assert response.status_code == 204
+        assert not Trip.objects.filter(pk=trip.id).exists()
+
+    def test_member_can_delete_own_trip(self, family, vehicle):
+        trip = Trip.objects.create(
+            vehicle=vehicle, user=family["member"], trip_date="2026-07-01",
+            start_km=1000, end_km=1010,
+        )
+        response = auth_client(family["member"]).delete(f"/api/trips/{trip.id}/")
+        assert response.status_code == 204
+        assert not Trip.objects.filter(pk=trip.id).exists()
+
     def test_overlapping_trip_is_rejected(self, family, vehicle):
         Trip.objects.create(
             vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
@@ -336,3 +363,28 @@ class TestFuelLoadTriggersSettlement:
             f"/api/fuel-loads/{created.data['id']}/"
         )
         assert response.status_code in (403, 404)
+
+
+class TestDeleteTripRecalculatesSettlements:
+    def test_deleting_trip_rolls_its_km_back_to_unassigned(self, family, vehicle):
+        client = auth_client(family["owner"])
+        trip = Trip.objects.create(
+            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
+            start_km=1000, end_km=1050,
+        )
+        created = client.post("/api/fuel-loads/", {
+            "vehicle": vehicle.id, "load_date": "2026-07-02",
+            "odometer_km": 1100, "amount": "5000.00",
+        })
+        assert created.status_code == 201
+
+        # el período 1000→1100 tiene 50 km sin asignar (el viaje cubre los otros 50)
+        settlements = client.get(f"/api/settlements/?vehicle={vehicle.id}")
+        assert settlements.data[0]["unassigned_km"] == 50
+
+        response = client.delete(f"/api/trips/{trip.id}/")
+        assert response.status_code == 204
+
+        # sin el viaje, el período entero (100 km) queda sin asignar
+        settlements = client.get(f"/api/settlements/?vehicle={vehicle.id}")
+        assert settlements.data[0]["unassigned_km"] == 100

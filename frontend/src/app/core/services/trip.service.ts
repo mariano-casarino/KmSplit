@@ -47,4 +47,10 @@ export class TripService {
   update(id: number, data: Partial<Trip>): Observable<Trip> {
     return this.http.patch<Trip>(`${this.baseUrl}/${id}/`, data);
   }
+
+  /** Borra un viaje (carga equivocada). Solo owner/admin, o el autor si es
+   *  member: la regla la aplica el backend con CanEditTrip. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}/`);
+  }
 }

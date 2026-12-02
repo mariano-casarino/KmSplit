@@ -151,4 +151,43 @@ describe('TripFormComponent (confirmación del cambio)', () => {
     expect(vm.saveSuccess()).toBe(false);
     expect(navigate).toHaveBeenCalled();
   });
+
+  it('en modo edición se puede eliminar el viaje tras confirmar el aviso', () => {
+    const fixture = TestBed.createComponent(TripFormComponent);
+    fixture.detectChanges();
+    loadContext();
+    fixture.detectChanges();
+
+    const vm = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    // el aviso describe el registro real (usuario, fecha, rango y total)
+    vm.confirmDelete();
+    fixture.detectChanges();
+    expect(vm.deleteDialog()).toBe(true);
+    const message = vm.confirmDeleteMessage();
+    expect(message).toContain('Yo');
+    expect(message).toContain('02/07/2026');
+    expect(message).toContain('1.000');
+    expect(message).toContain('1.100');
+    expect(message).toContain('100 km de total');
+    expect(el.textContent).toContain('Sí, eliminar');
+
+    // cancelar no borra nada
+    vm.cancelDelete();
+    fixture.detectChanges();
+    expect(vm.deleteDialog()).toBe(false);
+    expect(http.match((r) => r.method === 'DELETE')).toEqual([]);
+
+    // confirmar: DELETE y vuelve a la pantalla anterior
+    vm.confirmDelete();
+    vm.doDelete();
+    const del = http.expectOne((r) => r.method === 'DELETE' && r.url.endsWith('/trips/7/'));
+    del.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(vm.deleteDialog()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/vehiculo', 3, 'historial']);
+  });
 });
