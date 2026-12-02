@@ -255,7 +255,7 @@ class VehicleViewSet(viewsets.ModelViewSet):
 class TripViewSet(viewsets.ModelViewSet):
     serializer_class = TripSerializer
     permission_classes = [permissions.IsAuthenticated]
-    http_method_names = ["get", "post", "patch", "head", "options"]  # sin delete: no se borran viajes
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
         qs = Trip.objects.filter(
@@ -291,8 +291,13 @@ class TripViewSet(viewsets.ModelViewSet):
         services.assign_and_recalculate_trip(trip)
         services.invalidate_vehicle_dashboard(trip.vehicle_id)
 
+    def perform_destroy(self, instance):
+        # borrar un viaje es el atajo para una carga equivocada: se recalculan
+        # las liquidaciones que lo incluían (sus km vuelven a "sin asignar")
+        services.delete_trip_and_recalculate(instance)
+
     def get_permissions(self):
-        if self.action in ("update", "partial_update"):
+        if self.action in ("update", "partial_update", "destroy"):
             return [permissions.IsAuthenticated(), CanEditTrip()]
         return [permissions.IsAuthenticated()]
 

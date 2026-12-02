@@ -294,3 +294,33 @@ def assign_and_recalculate_trip(trip: Trip) -> Trip:
         recalculate_settlement(Settlement.objects.get(pk=settlement_id))
 
     return trip
+
+
+def delete_trip_and_recalculate(trip: Trip) -> None:
+    """Elimina un viaje y recalcula las liquidaciones que lo incluían.
+
+    Es el atajo para deshacer una carga equivocada. Los períodos afectados se
+    calculan ANTES de borrar (todos los que solapan el rango del viaje, más el
+    que apuntaba su FK): al recalcular, los km de este viaje vuelven a contar
+    como "sin asignar" del período, igual que si nunca se hubiera registrado.
+    La sincronización con Sheets de la baja la hace la señal post_delete.
+    """
+    affected = set()
+    if trip.settlement_id:
+        affected.add(trip.settlement_id)
+    affected.update(
+        s.id
+        for s in Settlement.objects.filter(
+            vehicle=trip.vehicle,
+            period_start_km__lt=trip.end_km,
+            period_end_km__gt=trip.start_km,
+        )
+    )
+
+    vehicle_id = trip.vehicle_id
+    trip.delete()
+
+    for settlement_id in affected:
+        recalculate_settlement(Settlement.objects.get(pk=settlement_id))
+
+    invalidate_vehicle_dashboard(vehicle_id)

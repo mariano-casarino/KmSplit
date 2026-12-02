@@ -8,7 +8,9 @@ import { Trip } from '../../../core/models/trip.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { TripService } from '../../../core/services/trip.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { formatKm } from '../../../core/utils/format-args';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
+import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { NotificationsBellComponent } from '../../../shared/notifications-bell/notifications-bell.component';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -34,7 +36,7 @@ function calcularKmFinal(kmInicial: number, digitos: string): number {
   selector: 'app-trip-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, BottomNavComponent, NotificationsBellComponent, ArgNumberPipe, BackButtonComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, BottomNavComponent, NotificationsBellComponent, ArgNumberPipe, BackButtonComponent, ConfirmDialogComponent],
   templateUrl: './trip-form.component.html',
   styleUrl: './trip-form.component.scss',
 })
@@ -68,6 +70,15 @@ export class TripFormComponent implements OnInit {
   userName = signal('');
   editingTripId = signal<number | null>(null);
   lastOwnTrip = signal<Trip | null>(null);
+
+  /** El viaje que se está editando (para armar el aviso de borrado y para
+   *  eliminarlo). Se setea en applyTripToForm y se limpia al salir del modo. */
+  private editingTrip = signal<Trip | null>(null);
+
+  /** Diálogo de confirmación para eliminar el viaje en edición: la baja es
+   *  definitiva, así que pide un tap extra con el mismo diálogo del resto. */
+  deleteDialog = signal(false);
+  deleting = signal(false);
 
   form = this.fb.nonNullable.group({
     trip_date: [this.today(), Validators.required],
@@ -194,7 +205,10 @@ export class TripFormComponent implements OnInit {
     if (!this.editingTripId()) return;
     this.returnTo = null;
     this.editingTripId.set(null);
+    this.editingTrip.set(null);
     this.editingTripUserName.set(null);
+    this.deleteDialog.set(false);
+    this.deleting.set(false);
     this.errorMessage.set(null);
     this.saveSuccess.set(false);
     this.form.reset({
@@ -237,11 +251,68 @@ export class TripFormComponent implements OnInit {
 
   private applyTripToForm(trip: Trip): void {
     this.editingTripId.set(trip.id);
+    this.editingTrip.set(trip);
     this.saveSuccess.set(false);
     this.form.patchValue({
       trip_date: trip.trip_date,
       start_km: trip.start_km,
       end_km: String(trip.end_km % 1000).padStart(3, '0'),
+    });
+  }
+
+  /** Abre el diálogo que advierte que borrar el viaje es definitivo. */
+  confirmDelete(): void {
+    if (!this.editingTrip()) return;
+    this.deleteDialog.set(true);
+  }
+
+  /** Mensaje del diálogo (texto plano: el componente compartido no renderiza
+   *  HTML). Muestra el registro REAL que se va a borrar, aunque el usuario
+   *  haya tocado los campos sin guardar. */
+  confirmDeleteMessage(): string {
+    const trip = this.editingTrip();
+    if (!trip) return '';
+    const name = this.editingTripUserName() ?? (this.userName() || 'un integrante');
+    const [year, month, day] = trip.trip_date.split('-');
+    return (
+      `¿Estás seguro que querés eliminar el registro de ${name} del ` +
+      `${day}/${month}/${year}, de ${formatKm(trip.start_km)} a ` +
+      `${formatKm(trip.end_km)} km con ${formatKm(trip.km_traveled)} km de total?`
+    );
+  }
+
+  cancelDelete(): void {
+    this.deleteDialog.set(false);
+  }
+
+  doDelete(): void {
+    const trip = this.editingTrip();
+    if (!trip) return;
+    this.deleting.set(true);
+    this.errorMessage.set(null);
+    this.tripService.delete(trip.id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.deleteDialog.set(false);
+        // el viaje sale del resumen/historial y de la lista cacheada de esta pantalla
+        this.vehicleService.invalidate(this.vehicleId);
+        this.tripService.invalidateVehicle(this.vehicleId);
+        if (this.returnTo === 'viaje') {
+          // estaba editando desde esta misma pantalla: se queda y vuelve a
+          // registro nuevo, con el contexto recargado
+          this.reloadContext();
+        } else {
+          this.goBack();
+        }
+      },
+      error: (err) => {
+        this.deleting.set(false);
+        this.deleteDialog.set(false);
+        this.errorMessage.set(
+          err?.error?.detail ??
+            'No pudimos eliminar el viaje. Quizás no tengas permiso para borrar este registro.',
+        );
+      },
     });
   }
 

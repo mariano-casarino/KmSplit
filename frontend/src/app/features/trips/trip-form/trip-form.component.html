@@ -113,6 +113,31 @@
         }
       </button>
     </form>
+
+    @if (editingTripId()) {
+      <button
+        class="delete-trip-btn"
+        type="button"
+        (click)="confirmDelete()"
+        [disabled]="loading() || saveSuccess()"
+      >
+        Eliminar viaje
+      </button>
+    }
+  }
+
+  @if (deleteDialog()) {
+    <app-confirm-dialog
+      title="Eliminar viaje"
+      [message]="confirmDeleteMessage()"
+      warning="Se elimina de forma definitiva para todo el grupo. Si el viaje ya estaba liquidado, las cuentas se recalculan."
+      confirmLabel="Sí, eliminar"
+      cancelLabel="Cancelar"
+      variant="danger"
+      [busy]="deleting()"
+      (confirmed)="doDelete()"
+      (cancelled)="cancelDelete()"
+    />
   }
 
   <app-bottom-nav [vehicleId]="vehicleId" />

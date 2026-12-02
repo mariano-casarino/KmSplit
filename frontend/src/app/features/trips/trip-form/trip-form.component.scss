@@ -82,3 +82,24 @@
 .field-error {
   margin: 4px 0 0 88px;
 }
+
+/* Eliminar el viaje en edición: misma estética que el resto de acciones
+   destructivas (rojo, borde fino, sin relleno), separado del botón principal. */
+.delete-trip-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 8px 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
