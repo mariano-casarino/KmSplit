@@ -102,6 +102,112 @@ export function idsWithUnregisteredGap(ranges: readonly RecordKmRange[]): Set<st
 }
 
 /* ------------------------------------------------------------------ *
+ * Huecos de km sin registrar por período (liquidaciones)
+ * ------------------------------------------------------------------ */
+
+/** Un viaje expresado como tramo de km, para calcular huecos por período. */
+export interface TripKmRange {
+  id: number;
+  startKm: number;
+  endKm: number;
+}
+
+/** Período sobre el que se calculan los huecos: una liquidación cerrada o el
+ *  período abierto (todavía sin liquidar). */
+export interface SettlementPeriodRange {
+  /** null = período abierto. */
+  settlementId: number | null;
+  startKm: number;
+  /** null = período abierto (no tiene cierre en km). */
+  endKm: number | null;
+}
+
+/** Hueco de km sin registrar dentro de un período. */
+export interface PeriodKmGap {
+  id: string;
+  settlementId: number | null;
+  gapStartKm: number;
+  gapEndKm: number;
+  gapSize: number;
+  /** Viaje que empieza donde termina el hueco (el de arriba), si lo hay. */
+  aboveTripId: number | null;
+  /** Viaje que termina donde empieza el hueco (el de abajo), si lo hay. */
+  belowTripId: number | null;
+}
+
+/**
+ * Huecos de km sin registrar dentro de cada período, replicando el cálculo
+ * del historial (que es el correcto): los viajes se recortan al rango del
+ * período y se comparan por solapamiento de km, NO por el FK `settlement`.
+ *
+ * La diferencia con `inlineGaps` es clave cuando una carga de combustible cae
+ * en el medio de un viaje: el viaje cruza el límite del período y su tramo
+ * posterior al odómetro de la carga SÍ cuenta como cubierto. Mirando solo el
+ * `start_km` (como hacía `inlineGaps`) la carga parecía cerrar un hueco falso
+ * desde el inicio del período.
+ */
+export function periodGaps(
+  trips: readonly TripKmRange[],
+  periods: readonly SettlementPeriodRange[],
+): PeriodKmGap[] {
+  const gaps: PeriodKmGap[] = [];
+
+  for (const period of periods) {
+    // Mismo criterio que el backend: los viajes se cuentan por solapamiento
+    // de rango de km, no por el FK de la liquidación.
+    const periodTrips = trips
+      .filter((t) =>
+        period.endKm === null
+          ? t.endKm > period.startKm
+          : t.startKm < period.endKm && t.endKm > period.startKm,
+      )
+      .sort((a, b) => a.startKm - b.startKm);
+
+    let cursor = period.startKm;
+    let belowTripId: number | null = null;
+
+    for (const trip of periodTrips) {
+      // Recorte al rango de ESTE período (igual que prorratea el backend):
+      // un viaje que cruza el límite aporta acá solo la parte que le toca.
+      const clipEnd =
+        period.endKm === null ? trip.endKm : Math.min(trip.endKm, period.endKm);
+      const clipStart = Math.max(trip.startKm, period.startKm);
+
+      if (clipStart > cursor) {
+        gaps.push({
+          id: `gap-${period.settlementId ?? 'open'}-${cursor}`,
+          settlementId: period.settlementId,
+          gapStartKm: cursor,
+          gapEndKm: clipStart,
+          gapSize: clipStart - cursor,
+          aboveTripId: trip.id,
+          belowTripId,
+        });
+      }
+
+      cursor = Math.max(cursor, clipEnd);
+      belowTripId = trip.id;
+    }
+
+    // Hueco hasta el cierre del período (solo en liquidaciones cerradas: el
+    // período abierto no tiene un km de cierre contra el cual comparar).
+    if (period.endKm !== null && cursor < period.endKm) {
+      gaps.push({
+        id: `gap-${period.settlementId ?? 'open'}-final`,
+        settlementId: period.settlementId,
+        gapStartKm: cursor,
+        gapEndKm: period.endKm,
+        gapSize: period.endKm - cursor,
+        aboveTripId: null,
+        belowTripId,
+      });
+    }
+  }
+
+  return gaps;
+}
+
+/* ------------------------------------------------------------------ *
  * Navegación desde una notificación
  * ------------------------------------------------------------------ */
 

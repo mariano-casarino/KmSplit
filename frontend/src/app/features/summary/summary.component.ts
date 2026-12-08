@@ -33,16 +33,17 @@ import { avatarColor } from '../../shared/avatar/avatar.util';
 import { formatKm, formatMoney } from '../../core/utils/format-args';
 import {
   createFlashHighlight,
-  idsWithUnregisteredGap,
-  inlineGaps,
   isoDaysAgo,
   parseHighlightRequest,
+  periodGaps,
   recordKey,
   recordViewSegments,
   recordViewToOpen,
   resolveHighlightKey,
   WEEK_DAYS,
   type InlineGap,
+  type SettlementPeriodRange,
+  type TripKmRange,
 } from '../../core/utils/records';
 
 type PeriodKey = 'semana' | 'mes' | '3meses';
@@ -55,6 +56,9 @@ interface RecentRecord {
   userName: string;
   userId: number;
   label: string;
+  /** Km que ocupa el registro: inicio/fin del viaje u odómetro de la carga. */
+  minKm: number;
+  maxKm: number;
   tripId?: number;
   settlementId?: number;
   clickable: boolean;
@@ -112,10 +116,6 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly flashHighlight = createFlashHighlight(() => this.dropHighlightParam());
   readonly highlightedKey = this.flashHighlight.highlightedKey;
   private highlight: string | null = this.route.snapshot.queryParamMap.get('highlight');
-
-  /** Ids de los registros cuyo separador inferior tiene km sin registrar:
-   *  esa línea de la lista se pinta de naranja. */
-  readonly gapAfterIds = signal<Set<string>>(new Set());
 
   /** Barrita de scroll propia, superpuesta DENTRO de la caja de "Últimos
    *  registros": la barra nativa está oculta (su canaleta en PC y su
@@ -191,7 +191,6 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
           ? group.members.find((m) => m.user === user.id)
           : undefined;
         this.currentUserRole.set(membership?.role ?? null);
-        this.computeGapAfterIds();
         this.loading.set(false);
         this.resolveHighlight();
       },
@@ -250,6 +249,8 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
         userName: memberName(t.user),
         userId: t.user,
         label: `${formatKm(t.start_km)} → ${formatKm(t.end_km)} / ${formatKm(t.km_traveled)} km `,
+        minKm: t.start_km,
+        maxKm: t.end_km,
         tripId: t.id,
         // un miembro puede editar sus propios viajes (igual que en el historial),
         // aunque no pueda tocar los de los demás
@@ -269,6 +270,8 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
           userName: memberName(f.loaded_by),
           userId: f.loaded_by,
           label: `$${formatMoney(f.amount)}`,
+          minKm: f.odometer_km,
+          maxKm: f.odometer_km,
           settlementId,
           clickable: !!settlementId,
         };
@@ -285,11 +288,16 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
    * EXACTAMENTE entre las filas que los tienen, como en el historial: así se
    * cargan desde acá mismo sin entrar al historial.
    *
-   * Los huecos se detectan sobre TODOS los registros (igual que la barrita
-   * naranja), pero la banda solo se muestra si los DOS extremos están en la
-   * lista de los últimos 7 días: si un registro más viejo cae en el medio,
-   * el rango de la banda sería falso. Como la lista vive en un box con
-   * scroll, agregar filas no le quita espacio al resto de la pantalla.
+   * Los huecos se calculan por período (últimas 2 liquidaciones + período
+   * abierto), recortando los viajes al rango de cada período: así una carga
+   * de combustible que cae en el medio de un viaje NO inventa un hueco desde
+   * el inicio del período. Es el mismo criterio que el historial.
+   *
+   * La banda solo se muestra si los DOS extremos están en la lista de los
+   * últimos 7 días: el registro de arriba (el que empieza donde termina el
+   * hueco) y el de abajo (el que termina donde empieza). Si el de abajo no
+   * está visible, el separador naranja igual avisa. Como la lista vive en un
+   * box con scroll, agregar filas no le quita espacio al resto de pantalla.
    *
    * `gapLine` decide dónde vive la barrita naranja de ese registro: si le
    * sigue una banda, la línea se "muda" al pie de la banda (debajo de los km
@@ -297,41 +305,93 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   readonly recordRows = computed<SummaryRow[]>(() => {
     const records = this.recentRecords();
-    const recentIds = new Set(records.map((r) => r.id));
-
-    const gapAfter = new Map<string, InlineGap>(
-      inlineGaps([
-        ...this.trips().map((t) => ({
-          id: recordKey('trip', t.id),
-          minKm: t.start_km,
-          maxKm: t.end_km,
-        })),
-        ...this.fuelLoads().map((f) => ({
-          id: recordKey('fuel', f.id),
-          minKm: f.odometer_km,
-          maxKm: f.odometer_km,
-        })),
-      ])
-        .filter((g) => recentIds.has(g.afterRecordId) && recentIds.has(g.belowRecordId))
-        .map((gap) => [gap.afterRecordId, gap]),
-    );
-
-    const globalGapLines = this.gapAfterIds();
+    const { bands, gapLines } = this.gapsForRecords(records);
 
     const rows: SummaryRow[] = [];
     for (const record of records) {
-      const hasBand = gapAfter.has(record.id);
+      const hasBand = bands.has(record.id);
       rows.push({
         kind: 'record',
         id: record.id,
         record,
-        gapLine: globalGapLines.has(record.id) && !hasBand,
+        gapLine: gapLines.has(record.id) && !hasBand,
       });
-      const gap = gapAfter.get(record.id);
+      const gap = bands.get(record.id);
       if (gap) rows.push({ kind: 'gap', id: gap.id, gap });
     }
     return rows;
   });
+
+  /** Períodos sobre los que se calculan los huecos: las últimas 2
+   *  liquidaciones cerradas + el período abierto, igual que el historial.
+   *  El período abierto arranca en `vehicle.current_km` (el último
+   *  checkpoint, o sea el odómetro de la última carga). */
+  private gapPeriods(): SettlementPeriodRange[] {
+    const vehicle = this.vehicle();
+    if (!vehicle) return [];
+
+    const periods: SettlementPeriodRange[] = this.settlements()
+      .slice()
+      .sort((a, b) => a.period_start_km - b.period_start_km)
+      .slice(-2)
+      .map((s) => ({
+        settlementId: s.id,
+        startKm: s.period_start_km,
+        endKm: s.period_end_km,
+      }));
+
+    periods.push({ settlementId: null, startKm: vehicle.current_km, endKm: null });
+    return periods;
+  }
+
+  /**
+   * Calcula los huecos reales por período y los mapea a las filas visibles:
+   *
+   *  - `bands`: id del registro de arriba -> banda a insertar debajo.
+   *  - `gapLines`: ids de registros que llevan la línea naranja aunque la
+   *    banda no se muestre (porque el extremo de abajo no está en 7 días).
+   *
+   * El registro de arriba es el último (en orden de pantalla) que empieza
+   * exactamente donde termina el hueco. Si hay una carga y un viaje en el
+   * mismo km, la banda queda después del que está más abajo.
+   */
+  private gapsForRecords(records: readonly RecentRecord[]): {
+    bands: Map<string, InlineGap>;
+    gapLines: Set<string>;
+  } {
+    const trips: TripKmRange[] = this.trips().map((t) => ({
+      id: t.id,
+      startKm: t.start_km,
+      endKm: t.end_km,
+    }));
+
+    const bands = new Map<string, InlineGap>();
+    const gapLines = new Set<string>();
+
+    for (const gap of periodGaps(trips, this.gapPeriods())) {
+      let above: RecentRecord | null = null;
+      for (const record of records) {
+        if (record.minKm === gap.gapEndKm) above = record;
+      }
+      if (!above) continue;
+
+      gapLines.add(above.id);
+
+      const below = records.find((record) => record.maxKm === gap.gapStartKm);
+      if (!below) continue;
+
+      bands.set(above.id, {
+        id: gap.id,
+        afterRecordId: above.id,
+        belowRecordId: below.id,
+        gapStartKm: gap.gapStartKm,
+        gapEndKm: gap.gapEndKm,
+        gapSize: gap.gapSize,
+      });
+    }
+
+    return { bands, gapLines };
+  }
 
   /**
    * Al llegar desde una notificación (?highlight=trip-12) se resalta ese
@@ -378,24 +438,6 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  /** Marca qué separadores de la lista tienen km sin registrar en el medio. */
-  private computeGapAfterIds(): void {
-    this.gapAfterIds.set(
-      idsWithUnregisteredGap([
-        ...this.trips().map((t) => ({
-          id: recordKey('trip', t.id),
-          minKm: t.start_km,
-          maxKm: t.end_km,
-        })),
-        ...this.fuelLoads().map((f) => ({
-          id: recordKey('fuel', f.id),
-          minKm: f.odometer_km,
-          maxKm: f.odometer_km,
-        })),
-      ]),
-    );
   }
 
   /** Abre el viaje en edición o la liquidación, igual que en el historial. */
