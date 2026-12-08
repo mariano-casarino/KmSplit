@@ -480,3 +480,61 @@
   display: inline-block;
   margin-right: 3px;
 }
+
+.estimate-context,
+.estimate-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--gray-700);
+}
+
+.estimate-context {
+  margin-bottom: 6px;
+}
+
+.estimate-note {
+  margin-top: 8px;
+}
+
+.estimate-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.estimate-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+
+.estimate-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.estimate-km {
+  font-size: 11.5px;
+  color: var(--gray-700);
+}
+
+.estimate-amount {
+  font-weight: 800;
+  color: var(--blue-500);
+}
+
+.estimate-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid var(--gray-300);
+  font-size: 13px;
+  font-weight: 800;
+}

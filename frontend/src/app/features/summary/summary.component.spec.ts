@@ -135,4 +135,30 @@ describe('SummaryComponent (km sin registrar en los últimos 7 días)', () => {
     expect(text).toContain('7 km sin registrar');
     expect(text).not.toContain('30 km sin registrar');
   });
+
+  it('estima el gasto del período abierto por integrante', () => {
+    const fixture = load();
+    const estimate = fixture.componentInstance.fuelEstimate();
+    if (!estimate) throw new Error('se esperaba una estimación');
+
+    // Período abierto: 95.961 (última carga) → 96.066 (último viaje) = 105 km.
+    expect(estimate.periodStartKm).toBe(95_961);
+    expect(estimate.periodKm).toBe(105);
+    expect(estimate.unassignedKm).toBe(0);
+
+    // Sin litros en la carga: cae a $/km histórico (80.008 / 30 km).
+    expect(estimate.kmPerLiter).toBeNull();
+    expect(estimate.hasModel).toBe(true);
+
+    // Meli (54 km) gastó más que Marian (13 + 38 = 51 km).
+    expect(estimate.members.map((m) => m.userId)).toEqual([2, 1]);
+    expect(estimate.members[0].estimatedCost).toBeCloseTo(144_014.4, 1);
+    expect(estimate.members[1].estimatedCost).toBeCloseTo(136_013.6, 1);
+    expect(estimate.totalCost).toBeCloseTo(280_028, 0);
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Gasto estimado del período');
+    expect(text).toContain('Desde la última carga en 95.961 km');
+    expect(text).toContain('$280.028');
+  });
 });

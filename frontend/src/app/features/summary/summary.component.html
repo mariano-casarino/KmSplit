@@ -181,6 +181,52 @@
         </div>
       </div>
     }
+
+    <div class="section-title">Gasto estimado del período activo</div>
+    @if (fuelEstimate(); as estimate) {
+      @if (!estimate.hasModel) {
+        <p class="muted">
+          Para estimar el gasto hace falta al menos una carga anterior con litros o monto.
+        </p>
+      } @else if (estimate.periodKm <= 0) {
+        <p class="muted">Todavía no hay viajes registrados desde la última carga.</p>
+      } @else {
+        <div class="chart-box estimate-box">
+          <p class="estimate-context">
+            Desde la última carga en {{ estimate.periodStartKm | argNumber }} km ·
+            {{ estimate.periodKm | argNumber }} km recorridos
+          </p>
+          <ul class="estimate-list">
+            @for (item of estimate.members; track item.userId) {
+              <li class="estimate-row">
+                <span class="estimate-name">{{ memberName(item.userId) }}</span>
+                <span class="estimate-km">
+                  {{ (item.km + item.sharedKm) | argNumber }} km
+                  @if (item.sharedKm > 0) {
+                    <span>({{ item.sharedKm | argNumber }} en común)</span>
+                  }
+                </span>
+                <span class="estimate-amount">${{ item.estimatedCost | argNumber: 'money' }}</span>
+              </li>
+            }
+          </ul>
+          <div class="estimate-total">
+            <span>Total estimado</span>
+            <span>${{ estimate.totalCost | argNumber: 'money' }}</span>
+          </div>
+          <p class="estimate-note">
+            @if (estimate.kmPerLiter !== null && estimate.pricePerLiter !== null) {
+              Estimación con el consumo promedio del vehículo
+              ({{ estimate.kmPerLiter | argNumber: 'decimal' }} km/l) y el precio de la última
+              carga (${{ estimate.pricePerLiter | argNumber: 'money' }}/l).
+            } @else {
+              Estimación con el gasto promedio por km del vehículo. Cargá los litros en las
+              cargas para afinar el cálculo.
+            }
+          </p>
+        </div>
+      }
+    }
   }
 
   <app-bottom-nav [vehicleId]="vehicleId" />

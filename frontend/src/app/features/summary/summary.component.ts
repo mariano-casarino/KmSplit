@@ -31,6 +31,7 @@ import { ArgNumberPipe } from '../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../shared/back-button/back-button.component';
 import { avatarColor } from '../../shared/avatar/avatar.util';
 import { formatKm, formatMoney } from '../../core/utils/format-args';
+import { estimateOpenPeriod } from '../../core/utils/consumption';
 import {
   createFlashHighlight,
   isoDaysAgo,
@@ -543,6 +544,47 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
         color: avatarColor(String(m.user)),
       };
     });
+  });
+
+  /** Gasto estimado del período abierto (mientras no hay liquidación).
+   *
+   *  Se recalcula solo cuando cambian los datos: un `computed` y no un getter
+   *  porque el template lo consulta varias veces por pasada de change
+   *  detection y cada cálculo recorre todo el historial de cargas. */
+  readonly fuelEstimate = computed(() => {
+    const vehicle = this.vehicle();
+    const group = this.group();
+    if (!vehicle || !group) return null;
+
+    const estimate = estimateOpenPeriod({
+      currentKm: vehicle.current_km,
+      splitUnassignedAllMembers: vehicle.split_unassigned_km_all_members,
+      activeUserIds: group.members.filter((m) => m.is_active).map((m) => m.user),
+      trips: this.trips().map((t) => ({
+        userId: t.user,
+        startKm: t.start_km,
+        endKm: t.end_km,
+      })),
+      fuelLoads: this.fuelLoads().map((f) => ({
+        id: f.id,
+        odometerKm: f.odometer_km,
+        amount: f.amount,
+        liters: f.liters,
+      })),
+      settlements: this.settlements().map((s) => ({
+        fuelLoadId: s.fuel_load,
+        periodStartKm: s.period_start_km,
+        periodEndKm: s.period_end_km,
+        totalAmount: s.total_amount,
+      })),
+    });
+
+    // De mayor a menor: primero los que más van a gastar, igual que la
+    // liquidación ordena los detalles.
+    return {
+      ...estimate,
+      members: [...estimate.members].sort((a, b) => b.estimatedCost - a.estimatedCost),
+    };
   });
 
   memberName(userId: number): string {
