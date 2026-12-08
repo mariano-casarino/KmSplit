@@ -8,6 +8,7 @@ import {
   isoDaysAgo,
   notificationTarget,
   parseHighlightRequest,
+  periodGaps,
   recordKey,
   recordViewSegments,
   recordViewToOpen,
@@ -154,6 +155,121 @@ describe('inlineGaps', () => {
     expect(new Set(inlineGaps(ranges).map((g) => g.afterRecordId))).toEqual(
       idsWithUnregisteredGap(ranges),
     );
+  });
+});
+
+describe('periodGaps', () => {
+  it('un viaje que cruza el inicio del período cubre la parte posterior a la carga', () => {
+    // Reproducción del falso hueco del resumen: la carga corta en 95.931 y un
+    // viaje arranca antes (95.905) y termina después (95.954). El período
+    // [95.931, 95.961] debe mostrar SOLO el hueco real de 7 km (95.954→95.961),
+    // no 30 km "desde que arrancó el período".
+    const gaps = periodGaps(
+      [
+        { id: 1, startKm: 95_905, endKm: 95_954 },
+        { id: 2, startKm: 95_961, endKm: 95_974 },
+      ],
+      [{ settlementId: 2, startKm: 95_931, endKm: 95_961 }],
+    );
+
+    expect(gaps).toEqual([
+      {
+        id: 'gap-2-final',
+        settlementId: 2,
+        gapStartKm: 95_954,
+        gapEndKm: 95_961,
+        gapSize: 7,
+        aboveTripId: null,
+        belowTripId: 1,
+      },
+    ]);
+  });
+
+  it('no inventa huecos cuando los viajes cubren todo el período', () => {
+    const gaps = periodGaps(
+      [
+        { id: 1, startKm: 1000, endKm: 1050 },
+        { id: 2, startKm: 1050, endKm: 1100 },
+      ],
+      [{ settlementId: 1, startKm: 1000, endKm: 1100 }],
+    );
+
+    expect(gaps).toEqual([]);
+  });
+
+  it('marca el hueco al inicio del período cuando el primer viaje arranca después', () => {
+    const gaps = periodGaps(
+      [{ id: 1, startKm: 1020, endKm: 1100 }],
+      [{ settlementId: 1, startKm: 1000, endKm: 1100 }],
+    );
+
+    expect(gaps).toEqual([
+      {
+        id: 'gap-1-1000',
+        settlementId: 1,
+        gapStartKm: 1000,
+        gapEndKm: 1020,
+        gapSize: 20,
+        aboveTripId: 1,
+        belowTripId: null,
+      },
+    ]);
+  });
+
+  it('el período abierto no tiene hueco final (no hay km de cierre)', () => {
+    const gaps = periodGaps(
+      [
+        { id: 1, startKm: 1000, endKm: 1045 },
+        { id: 2, startKm: 1060, endKm: 1100 },
+      ],
+      [{ settlementId: null, startKm: 1000, endKm: null }],
+    );
+
+    expect(gaps).toEqual([
+      {
+        id: 'gap-open-1045',
+        settlementId: null,
+        gapStartKm: 1045,
+        gapEndKm: 1060,
+        gapSize: 15,
+        aboveTripId: 2,
+        belowTripId: 1,
+      },
+    ]);
+  });
+
+  it('calcula cada período por separado sin mezclar sus límites', () => {
+    const gaps = periodGaps(
+      [
+        { id: 1, startKm: 900, endKm: 950 },
+        { id: 2, startKm: 1050, endKm: 1100 },
+      ],
+      [
+        { settlementId: 1, startKm: 900, endKm: 1000 },
+        { settlementId: 2, startKm: 1000, endKm: 1100 },
+      ],
+    );
+
+    expect(gaps).toEqual([
+      {
+        id: 'gap-1-final',
+        settlementId: 1,
+        gapStartKm: 950,
+        gapEndKm: 1000,
+        gapSize: 50,
+        aboveTripId: null,
+        belowTripId: 1,
+      },
+      {
+        id: 'gap-2-1000',
+        settlementId: 2,
+        gapStartKm: 1000,
+        gapEndKm: 1050,
+        gapSize: 50,
+        aboveTripId: 2,
+        belowTripId: null,
+      },
+    ]);
   });
 });
 
