@@ -253,6 +253,29 @@ PASSWORD_RESET_CODE_TTL_MINUTES = config("PASSWORD_RESET_CODE_TTL_MINUTES", defa
 # Intentos máximos de verificación de código antes de invalidarlo
 PASSWORD_RESET_MAX_ATTEMPTS = config("PASSWORD_RESET_MAX_ATTEMPTS", default=5, cast=int)
 
+# Logging a consola (lo que Railway guarda como logs del servicio).
+# Sin esto, con DEBUG=False Django descartaba las trazas de los 500: su
+# handler de consola por defecto solo escribe con DEBUG=True y ADMINS está
+# vacío. django.request queda en ERROR para no llenar el log con cada 401/404.
+# El formato solo incluye el mensaje: nunca el body ni los headers del request.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "%(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.request": {"level": "ERROR"},
+        # log de requests de runserver (solo desarrollo; gunicorn no lo usa)
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
+
 CSP_DEFAULT_SRC = ("'self'",)
 CSP_SCRIPT_SRC = ("'self'",)
 CSP_STYLE_SRC = ("'self'", "'unsafe-inline'")  # la API navegable de DRF usa algo de CSS inline

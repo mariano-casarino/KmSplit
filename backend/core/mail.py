@@ -100,7 +100,8 @@ def send_app_email(*, subject, body, to_email, html_body=None):
                 from_name=settings.DEFAULT_FROM_NAME,
             )
         except Exception:
-            logger.exception("No se pudo enviar por Brevo el mail '%s' a %s", subject, to_email)
+            # Sin el asunto: el del reset incluye el código de recuperación.
+            logger.exception("No se pudo enviar por Brevo un mail a %s", to_email)
         return
 
     try:
@@ -113,7 +114,7 @@ def send_app_email(*, subject, body, to_email, html_body=None):
             fail_silently=True,
         )
     except Exception:
-        logger.exception("No se pudo enviar el mail '%s' a %s", subject, to_email)
+        logger.exception("No se pudo enviar un mail a %s", to_email)
 
 
 def send_templated_email(template, *, to_email, **context):
