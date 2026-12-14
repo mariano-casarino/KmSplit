@@ -13,6 +13,43 @@ from .models import (
 from .validators import validate_image_data_uri
 
 
+def _request_user(serializer):
+    """Usuario autenticado del request del contexto, o None."""
+    request = serializer.context.get("request")
+    user = getattr(request, "user", None)
+    return user if user is not None and user.is_authenticated else None
+
+
+def _own_groups(user):
+    """Grupos donde el usuario es integrante activo."""
+    if user is None:
+        return Group.objects.none()
+    return Group.objects.filter(members__user=user, members__is_active=True).distinct()
+
+
+def _own_vehicles(user):
+    """Vehículos de los grupos donde el usuario es integrante activo."""
+    if user is None:
+        return Vehicle.objects.none()
+    return Vehicle.objects.filter(
+        group__members__user=user, group__members__is_active=True
+    ).distinct()
+
+
+class OwnVehicleFieldMixin:
+    """`vehicle` solo acepta vehículos de los grupos del usuario: un id ajeno
+    responde igual que uno inexistente, sin datos del otro grupo. Al editar,
+    el vehículo no se puede cambiar (se ignora si viene en el body)."""
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:
+            fields["vehicle"] = serializers.PrimaryKeyRelatedField(read_only=True)
+        else:
+            fields["vehicle"].queryset = _own_vehicles(_request_user(self))
+        return fields
+
+
 class GroupMembershipSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source="user.name", read_only=True)
     user_email = serializers.CharField(source="user.email", read_only=True)
@@ -65,6 +102,16 @@ class VehicleSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at"]
 
+    def get_fields(self):
+        # Solo se crean vehículos en grupos propios (un id ajeno responde igual
+        # que uno inexistente) y un vehículo no se puede mudar de grupo.
+        fields = super().get_fields()
+        if self.instance is not None:
+            fields["group"] = serializers.PrimaryKeyRelatedField(read_only=True)
+        else:
+            fields["group"].queryset = _own_groups(_request_user(self))
+        return fields
+
     def validate_photo_url(self, value):
         """La foto del vehículo se guarda como data URI (base64). Vacío = sin
         foto. La validación vive en core.validators (se comparte con el avatar
@@ -72,7 +119,7 @@ class VehicleSerializer(serializers.ModelSerializer):
         return validate_image_data_uri(value)
 
 
-class TripSerializer(serializers.ModelSerializer):
+class TripSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
     class Meta:
         model = Trip
         fields = [
@@ -106,7 +153,7 @@ class TripSerializer(serializers.ModelSerializer):
         return data
 
 
-class FuelLoadSerializer(serializers.ModelSerializer):
+class FuelLoadSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
     class Meta:
         model = FuelLoad
         fields = ["id", "vehicle", "loaded_by", "load_date", "odometer_km", "amount", "liters", "created_at"]
@@ -129,7 +176,9 @@ class FuelLoadSerializer(serializers.ModelSerializer):
         else:
             vehicle_id = self.initial_data.get("vehicle")
             if vehicle_id:
-                vehicle = Vehicle.objects.filter(id=vehicle_id).first()
+                # mismo queryset que el campo: con un vehículo ajeno no se
+                # valida acá (falla `vehicle`) y su km no aparece en el error
+                vehicle = self.fields["vehicle"].queryset.filter(id=vehicle_id).first()
 
         if vehicle is None:
             return value
