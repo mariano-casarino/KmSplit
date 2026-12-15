@@ -6,10 +6,10 @@ from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from .models import FuelLoad, Group, GroupMembership, Notification, Settlement, Trip, Vehicle
-from .permissions import CanEditFuelLoad, CanEditTrip, get_membership
+from .permissions import CanEditFuelLoad, CanEditTrip, CanManageGroup, get_membership
 from .serializers import (
     FuelLoadSerializer,
     GroupMembershipSerializer,
@@ -21,6 +21,31 @@ from .serializers import (
     VehicleSerializer,
 )
 from . import services
+
+
+class Conflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "No se puede completar la operación."
+    default_code = "conflict"
+
+
+def _has_history(vehicles):
+    """True si alguno de esos vehículos tiene viajes o cargas registradas."""
+    return (
+        Trip.objects.filter(vehicle__in=vehicles).exists()
+        or FuelLoad.objects.filter(vehicle__in=vehicles).exists()
+    )
+
+
+def _delete_without_history(instance, vehicles, message):
+    """Borra el grupo o vehículo solo si no tiene historial; si no, 409. El
+    ProtectedError se atrapa por las dudas: antes ese caso terminaba en 500."""
+    if _has_history(vehicles):
+        raise Conflict(message)
+    try:
+        instance.delete()
+    except models.ProtectedError:
+        raise Conflict(message)
 
 
 def health_check(request):
@@ -55,12 +80,20 @@ def health_check(request):
 
 class GroupViewSet(viewsets.ModelViewSet):
     serializer_class = GroupSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, CanManageGroup]
 
     def get_queryset(self):
         return Group.objects.filter(
             members__user=self.request.user, members__is_active=True
         ).distinct()
+
+    def perform_destroy(self, instance):
+        # el permiso ya validó que sea el owner
+        _delete_without_history(
+            instance,
+            instance.vehicles.all(),
+            "El grupo tiene viajes o cargas registradas, así que no se puede eliminar.",
+        )
 
     @action(detail=False, methods=["post"])
     def join(self, request):
@@ -252,6 +285,16 @@ class VehicleViewSet(viewsets.ModelViewSet):
         vehicle = serializer.save()
         # el inicio lee nombre y foto del dashboard cacheado
         services.invalidate_vehicle_dashboard(vehicle.id)
+
+    def perform_destroy(self, instance):
+        membership = get_membership(self.request.user, instance.group)
+        if membership is None or membership.role != "owner":
+            raise PermissionDenied("Solo el dueño del grupo puede eliminar un vehículo.")
+        _delete_without_history(
+            instance,
+            [instance],
+            "El vehículo tiene viajes o cargas registradas, así que no se puede eliminar.",
+        )
 
 
 class TripViewSet(viewsets.ModelViewSet):
