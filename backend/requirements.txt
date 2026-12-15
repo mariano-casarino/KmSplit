@@ -1,5 +1,5 @@
 Django==5.2.20
-djangorestframework==3.15.2
+djangorestframework==3.18.3
 psycopg2-binary==2.9.10
 python-decouple==3.8
 django-cors-headers==4.6.0
