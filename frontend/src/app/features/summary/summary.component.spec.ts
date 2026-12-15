@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SummaryComponent } from './summary.component';
 
@@ -65,6 +65,12 @@ describe('SummaryComponent (km sin registrar en los últimos 7 días)', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
+    // Los viajes del escenario tienen fecha fija (2 al 6/12/2026) y el resumen
+    // filtra "últimos 7 días" contra el reloj: sin fijar la fecha, el test
+    // empieza a fallar solo a la semana. Se simula solo Date, no los timers.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T12:00:00'));
+
     await TestBed.configureTestingModule({
       imports: [SummaryComponent],
       providers: [
@@ -82,6 +88,10 @@ describe('SummaryComponent (km sin registrar en los últimos 7 días)', () => {
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function load(): ReturnType<typeof TestBed.createComponent<SummaryComponent>> {

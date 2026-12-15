@@ -93,6 +93,22 @@ def test_dashboard_reflects_the_new_date_after_editing_a_fuel_load(family, vehic
     assert after.data["fuel_loads"][0]["load_date"] == "2026-09-05"
 
 
+def test_dashboard_reflects_vehicle_edits(family, vehicle):
+    """El inicio lee nombre y foto del vehículo del dashboard: si la cache no se
+    invalida al editar el vehículo, se siguen viendo los datos viejos."""
+    client = auth_client(family["owner"])
+    warm = client.get(f"/api/vehicles/{vehicle.id}/dashboard/")
+    assert warm.data["vehicle"]["name"] == vehicle.name
+
+    patched = client.patch(
+        f"/api/vehicles/{vehicle.id}/", {"name": "Nombre nuevo"}, format="json"
+    )
+    assert patched.status_code == 200, patched.data
+
+    after = client.get(f"/api/vehicles/{vehicle.id}/dashboard/")
+    assert after.data["vehicle"]["name"] == "Nombre nuevo"
+
+
 def test_dashboard_is_never_cacheable_by_a_shared_cache(family, vehicle):
     """El payload depende de quién pregunta (get_object() filtra por
     pertenencia al grupo): si un proxy/CDN lo guardara, un usuario podría ver
