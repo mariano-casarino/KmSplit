@@ -9,6 +9,32 @@ def get_membership(user, group):
     return GroupMembership.objects.filter(group=group, user=user, is_active=True).first()
 
 
+class CanManageGroup(permissions.BasePermission):
+    """
+    Editar el grupo es de owner y admin; cualquier integrante activo puede
+    cambiar SOLO la foto (si manda otro campo junto, se rechaza todo).
+    Borrarlo es solo del owner. Las demás acciones (salir, miembros) hacen
+    sus propios chequeos.
+    """
+
+    def has_object_permission(self, request, view, obj):
+        if view.action not in ("update", "partial_update", "destroy"):
+            return True
+        membership = get_membership(request.user, obj)
+        if membership is None:
+            return False
+        if view.action == "destroy":
+            self.message = "Solo el dueño del grupo puede eliminarlo."
+            return membership.role == "owner"
+        if membership.role in ("owner", "admin"):
+            return True
+        self.message = (
+            "Necesitás ser administrador para modificar el grupo. "
+            "Como integrante podés cambiar solo la foto."
+        )
+        return set(request.data.keys()) == {"avatar_url"}
+
+
 class CanEditTrip(permissions.BasePermission):
     """
     Un member solo puede editar o eliminar sus propios viajes.

@@ -237,3 +237,146 @@ class TestPasswordResetConfirm:
             {**payload, "new_password": "Segunda$2", "confirm_password": "Segunda$2"},
         )
         assert response.status_code == 400
+
+
+VERIFY_URL = "/api/auth/password-reset/verify/"
+CONFIRM_URL = "/api/auth/password-reset/confirm/"
+NEW_PASSWORD = "NuevaClave$123"
+
+
+def _wrong(code):
+    """Un código de 6 dígitos que seguro no es el real."""
+    return "000000" if code != "000000" else "111111"
+
+
+def _verify(client, email, code):
+    return client.post(VERIFY_URL, {"email": email, "code": code})
+
+
+def _confirm(client, email, code):
+    return client.post(
+        CONFIRM_URL,
+        {
+            "email": email,
+            "code": code,
+            "new_password": NEW_PASSWORD,
+            "confirm_password": NEW_PASSWORD,
+        },
+    )
+
+
+class TestPasswordResetBruteForce:
+    """M-03: el límite de intentos es por email, lo comparten verify y confirm
+    y pedir un código nuevo no lo reinicia."""
+
+    def test_confirm_counts_wrong_codes(self, test_user, settings):
+        client = APIClient()
+        _request_code(client, test_user.email)
+        code = _latest_code(test_user).code
+
+        for _ in range(settings.PASSWORD_RESET_MAX_ATTEMPTS):
+            _confirm(client, test_user.email, _wrong(code))
+
+        response = _confirm(client, test_user.email, code)
+        assert response.status_code == 429
+        test_user.refresh_from_db()
+        assert not test_user.check_password(NEW_PASSWORD)
+
+    def test_verify_and_confirm_share_the_counter(self, test_user, settings):
+        settings.PASSWORD_RESET_MAX_ATTEMPTS = 5
+        client = APIClient()
+        _request_code(client, test_user.email)
+        code = _latest_code(test_user).code
+
+        for _ in range(3):
+            _verify(client, test_user.email, _wrong(code))
+        for _ in range(2):
+            _confirm(client, test_user.email, _wrong(code))
+
+        assert _verify(client, test_user.email, code).status_code == 429
+
+    def test_correct_code_is_rejected_after_verify_is_exhausted(self, test_user, settings):
+        client = APIClient()
+        _request_code(client, test_user.email)
+        code = _latest_code(test_user).code
+
+        for _ in range(settings.PASSWORD_RESET_MAX_ATTEMPTS):
+            _verify(client, test_user.email, _wrong(code))
+
+        assert _confirm(client, test_user.email, code).status_code == 429
+        test_user.refresh_from_db()
+        assert not test_user.check_password(NEW_PASSWORD)
+
+    def test_reaching_the_limit_invalidates_the_code(self, test_user, settings):
+        client = APIClient()
+        _request_code(client, test_user.email)
+        reset = _latest_code(test_user)
+
+        for _ in range(settings.PASSWORD_RESET_MAX_ATTEMPTS):
+            _verify(client, test_user.email, _wrong(reset.code))
+
+        reset.refresh_from_db()
+        assert reset.is_used is True
+
+    def test_new_code_request_does_not_reset_the_counter(self, test_user, settings):
+        settings.PASSWORD_RESET_MAX_ATTEMPTS = 5
+        client = APIClient()
+        _request_code(client, test_user.email)
+        code = _latest_code(test_user).code
+        for _ in range(3):
+            _verify(client, test_user.email, _wrong(code))
+
+        # pide otro código: el contador sigue en 3, no vuelve a 0
+        _request_code(client, test_user.email)
+        new_code = _latest_code(test_user).code
+        for _ in range(2):
+            _verify(client, test_user.email, _wrong(new_code))
+
+        assert _verify(client, test_user.email, new_code).status_code == 429
+
+    def test_locked_email_does_not_get_a_new_code(self, test_user, settings):
+        client = APIClient()
+        _request_code(client, test_user.email)
+        code = _latest_code(test_user).code
+        for _ in range(settings.PASSWORD_RESET_MAX_ATTEMPTS):
+            _verify(client, test_user.email, _wrong(code))
+        codes_before = PasswordReset.objects.filter(user=test_user).count()
+        mails_before = len(mail.outbox)
+
+        response = _request_code(client, test_user.email)
+
+        # misma respuesta genérica de siempre, pero no se emite ni se manda nada
+        assert response.status_code == 200
+        assert response.data["detail"] == "Si el email existe, te enviamos un código."
+        assert PasswordReset.objects.filter(user=test_user).count() == codes_before
+        assert len(mail.outbox) == mails_before
+
+    def test_some_failures_still_allow_a_legit_reset(self, test_user, settings):
+        """Con menos fallos que el máximo, el flujo normal sigue andando y el
+        confirm exitoso limpia el contador."""
+        client = APIClient()
+        _request_code(client, test_user.email)
+        code = _latest_code(test_user).code
+        for _ in range(settings.PASSWORD_RESET_MAX_ATTEMPTS - 1):
+            _verify(client, test_user.email, _wrong(code))
+
+        assert _verify(client, test_user.email, code).status_code == 200
+        assert _confirm(client, test_user.email, code).status_code == 200
+        test_user.refresh_from_db()
+        assert test_user.check_password(NEW_PASSWORD)
+        assert cache.get(f"password_reset_attempts:{test_user.email}") is None
+
+    def test_ip_throttle_on_verify_and_confirm(self, settings):
+        """Además del límite por email, un tope por IP: si no, se pueden probar
+        muchos emails distintos desde el mismo lugar."""
+        rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+        limit = int(rates.get("password_reset_check", "30/hour").split("/")[0])
+        client = APIClient()
+
+        for i in range(limit):
+            url = VERIFY_URL if i % 2 == 0 else CONFIRM_URL
+            response = client.post(url, {"email": f"nadie{i}@test.com", "code": "123456"})
+            assert response.status_code == 400, (i, response.data)
+
+        response = _verify(client, "otro@test.com", "123456")
+        assert response.status_code == 429
