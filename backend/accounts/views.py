@@ -468,6 +468,41 @@ def _attempts_key(email):
     return f"password_reset_attempts:{email.strip().lower()}"
 
 
+TOO_MANY_RESET_ATTEMPTS = "Demasiados intentos. Esperá una hora y pedí un código nuevo."
+
+
+def _reset_locked(email):
+    return cache.get(_attempts_key(email), 0) >= settings.PASSWORD_RESET_MAX_ATTEMPTS
+
+
+def _register_failed_reset_attempt(email):
+    """Suma un código fallido al contador del email (lo comparten verify y
+    confirm). La ventana corre desde el primer fallo: `add` solo crea la clave
+    y `incr` no renueva el vencimiento. Al llegar al máximo se invalida el
+    código vigente. Devuelve True si el email quedó bloqueado."""
+    key = _attempts_key(email)
+    cache.add(key, 0, timeout=settings.PASSWORD_RESET_LOCK_MINUTES * 60)
+    try:
+        attempts = cache.incr(key)
+    except ValueError:  # venció justo entre add e incr
+        cache.set(key, 1, timeout=settings.PASSWORD_RESET_LOCK_MINUTES * 60)
+        attempts = 1
+
+    if attempts < settings.PASSWORD_RESET_MAX_ATTEMPTS:
+        return False
+    PasswordReset.objects.filter(user__email__iexact=email, is_used=False).update(
+        is_used=True, used_at=timezone.now()
+    )
+    return True
+
+
+def _too_many_reset_attempts():
+    return Response(
+        {"detail": TOO_MANY_RESET_ATTEMPTS},
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+    )
+
+
 class PasswordResetRequestView(APIView):
     """
     POST /api/auth/password-reset/request/  body: {"email": "..."}
@@ -484,15 +519,20 @@ class PasswordResetRequestView(APIView):
     def post(self, request):
         email = (request.data.get("email") or "").strip().lower()
 
+        # con el email bloqueado no se emite otro código (si no, pedir uno
+        # nuevo permitiría seguir probando); la respuesta es la de siempre
+        if _reset_locked(email):
+            return Response({"detail": "Si el email existe, te enviamos un código."})
+
         try:
             user = User.objects.get(email__iexact=email)
         except User.DoesNotExist:
             # mimo: mismo mensaje de éxito, pero no se envía nada
             return Response({"detail": "Si el email existe, te enviamos un código."})
 
-        # invalidar códigos anteriores sin usar del mismo usuario
+        # invalidar códigos anteriores sin usar del mismo usuario (el contador
+        # de intentos NO se reinicia: solo lo limpia un confirm exitoso)
         user.password_resets.filter(is_used=False).update(is_used=True, used_at=timezone.now())
-        cache.delete(_attempts_key(email))
 
         reset = PasswordReset.objects.create(
             user=user,
@@ -530,27 +570,25 @@ class PasswordResetVerifyView(APIView):
     """
 
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset_check"
 
     def post(self, request):
         email = (request.data.get("email") or "").strip().lower()
         code = (request.data.get("code") or "").strip()
 
-        attempts = cache.get(_attempts_key(email), 0)
-        if attempts >= settings.PASSWORD_RESET_MAX_ATTEMPTS:
-            return Response(
-                {"detail": "Demasiados intentos. Pedí un nuevo código."},
-                status=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
+        if _reset_locked(email):
+            return _too_many_reset_attempts()
 
         reset = _get_latest_valid_reset(email)
         if reset is None or reset.code != code:
-            cache.set(_attempts_key(email), attempts + 1, timeout=settings.PASSWORD_RESET_CODE_TTL_MINUTES * 60)
+            if _register_failed_reset_attempt(email):
+                return _too_many_reset_attempts()
             return Response(
                 {"detail": "Código incorrecto o vencido."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        cache.delete(_attempts_key(email))
         return Response({"valid": True})
 
 
@@ -563,6 +601,8 @@ class PasswordResetConfirmView(APIView):
     """
 
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset_check"
 
     def post(self, request):
         email = (request.data.get("email") or "").strip().lower()
@@ -570,8 +610,13 @@ class PasswordResetConfirmView(APIView):
         new_password = request.data.get("new_password")
         confirm_password = request.data.get("confirm_password")
 
+        if _reset_locked(email):
+            return _too_many_reset_attempts()
+
         reset = _get_latest_valid_reset(email)
         if reset is None or reset.code != code:
+            if _register_failed_reset_attempt(email):
+                return _too_many_reset_attempts()
             return Response(
                 {"detail": "Código incorrecto o vencido. Pedí uno nuevo."},
                 status=status.HTTP_400_BAD_REQUEST,

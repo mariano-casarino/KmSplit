@@ -188,6 +188,9 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "15/minute",
         "register": "3/hour",
+        # verify + confirm del reset, por IP. El límite fuerte es por email
+        # (PASSWORD_RESET_MAX_ATTEMPTS); esto frena probar muchos emails.
+        "password_reset_check": "30/hour",
     },
 }
 
@@ -250,8 +253,11 @@ if not EMAIL_HOST_USER:
 
 # Duración del código de recuperación, en minutos
 PASSWORD_RESET_CODE_TTL_MINUTES = config("PASSWORD_RESET_CODE_TTL_MINUTES", default=15, cast=int)
-# Intentos máximos de verificación de código antes de invalidarlo
+# Intentos fallidos de código (verify + confirm, por email) antes de invalidarlo
+# y bloquear el reset de ese email
 PASSWORD_RESET_MAX_ATTEMPTS = config("PASSWORD_RESET_MAX_ATTEMPTS", default=5, cast=int)
+# Duración del bloqueo, contada desde el primer intento fallido
+PASSWORD_RESET_LOCK_MINUTES = config("PASSWORD_RESET_LOCK_MINUTES", default=60, cast=int)
 
 # Logging a consola (lo que Railway guarda como logs del servicio).
 # Sin esto, con DEBUG=False Django descartaba las trazas de los 500: su
