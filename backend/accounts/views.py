@@ -437,14 +437,23 @@ class ChangePasswordView(APIView):
 
 
 class UserDetailView(APIView):
-    """GET /api/auth/users/{id}/ — datos públicos de un usuario (nombre, email)."""
+    """GET /api/auth/users/{id}/ — datos de un usuario (nombre, email), solo si
+    es uno mismo o alguien con quien se comparte grupo. Si no, 404 igual que
+    un id inexistente."""
 
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, pk):
-        try:
-            user = User.objects.get(pk=pk)
-        except User.DoesNotExist:
+        users = User.objects.filter(pk=pk)
+        if pk != request.user.pk:
+            # cualquier membresía del otro (activa o no: el autor de un viaje
+            # viejo puede haberse ido) en un grupo donde quien pregunta está activo
+            users = users.filter(
+                memberships__group__members__user=request.user,
+                memberships__group__members__is_active=True,
+            )
+        user = users.first()
+        if user is None:
             return Response({"detail": "Usuario no encontrado."}, status=status.HTTP_404_NOT_FOUND)
         return Response(UserSerializer(user).data)
 
