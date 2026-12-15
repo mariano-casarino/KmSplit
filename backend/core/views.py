@@ -249,7 +249,9 @@ class VehicleViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(
                 "Necesitás ser administrador para modificar los datos del vehículo."
             )
-        serializer.save()
+        vehicle = serializer.save()
+        # el inicio lee nombre y foto del dashboard cacheado
+        services.invalidate_vehicle_dashboard(vehicle.id)
 
 
 class TripViewSet(viewsets.ModelViewSet):
