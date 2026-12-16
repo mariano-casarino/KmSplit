@@ -48,20 +48,31 @@
         </div>
 
         <div class="field-group">
-          <label class="settings-label" for="vehicle-km">Km actuales (odómetro)</label>
-          <input
-            id="vehicle-km"
-            class="field"
-            formControlName="current_km"
-            type="number"
-            min="0"
-            step="1"
-            [placeholder]="vehicle()!.current_km"
-          />
-          <p class="muted settings-hint">
-            Es el km de la última carga/liquidación, o el que pusiste al crear el
-            vehículo. Se toma como base para la próxima.
-          </p>
+          @if (kmEditable()) {
+            <label class="settings-label" for="vehicle-km">Km actuales (odómetro)</label>
+            <input
+              id="vehicle-km"
+              class="field"
+              formControlName="current_km"
+              type="number"
+              min="0"
+              step="1"
+              [placeholder]="vehicle()!.current_km"
+            />
+            <p class="muted settings-hint">
+              Es el km de la última carga/liquidación, o el que pusiste al crear el
+              vehículo. Se toma como base para la próxima.
+            </p>
+          } @else {
+            <div class="view-row">
+              <span class="settings-label">Km actuales (odómetro)</span>
+              <span class="view-value">{{ vehicle()!.current_km }} km</span>
+            </div>
+            <p class="muted settings-hint">
+              Los km se actualizan solos con cada carga. Si el km de la última carga quedó mal,
+              editá esa carga.
+            </p>
+          }
         </div>
 
         <button
@@ -78,6 +89,9 @@
         </button>
         @if (vehicleSaved()) {
           <p class="saved-hint">✓ Cambios guardados</p>
+        }
+        @if (vehicleSaveError()) {
+          <p class="field-error">{{ vehicleSaveError() }}</p>
         }
       </form>
     } @else {

@@ -50,6 +50,7 @@ export class AdminComponent implements OnInit {
   memberActionError = signal<string | null>(null);
   savingVehicle = signal(false);
   vehicleSaved = signal(false);
+  vehicleSaveError = signal<string | null>(null);
 
   fuelTypes: { value: FuelType; label: string }[] = [
     { value: 'nafta', label: 'Nafta' },
@@ -85,6 +86,10 @@ loadingProfile = signal(false);
   readonly activeMembers = computed<GroupMembership[]>(() =>
     (this.group()?.members ?? []).filter((m) => m.is_active),
   );
+
+  /** Con liquidaciones el km se actualiza solo con cada carga (M-06). Si el
+   *  back todavía no manda el dato, se edita como antes. */
+  readonly kmEditable = computed(() => this.vehicle()?.current_km_editable !== false);
 
   ngOnInit(): void {
     // Velocidad: usuario y vehículo son independientes -> paralelo. fetchMe es
@@ -185,12 +190,13 @@ loadingProfile = signal(false);
     }
 
     // detectamos qué cambió para decidir el aviso del diálogo
-    const { name, fuel_type, current_km } = this.form.getRawValue();
-    const kmChanged =
-      current_km !== null && Number(current_km) !== vehicle.current_km;
-
-    this.kmWarning.set(kmChanged);
+    this.kmWarning.set(this.kmChanged(vehicle));
     this.confirmDialog.set(true);
+  }
+
+  private kmChanged(vehicle: Vehicle): boolean {
+    const { current_km } = this.form.getRawValue();
+    return this.kmEditable() && current_km !== null && Number(current_km) !== vehicle.current_km;
   }
 
   confirmSaveVehicle(): void {
@@ -200,7 +206,7 @@ loadingProfile = signal(false);
     this.confirmDialog.set(false);
     this.savingVehicle.set(true);
     this.vehicleSaved.set(false);
-    this.errorMessage.set(null);
+    this.vehicleSaveError.set(null);
 
     const { name, fuel_type, current_km } = this.form.getRawValue();
 
@@ -209,9 +215,7 @@ loadingProfile = signal(false);
         name,
         fuel_type: fuel_type || undefined,
         // solo reenviamos km si el usuario lo cambió
-        ...(current_km !== null
-          ? { current_km: current_km }
-          : {}),
+        ...(this.kmChanged(vehicle) ? { current_km: Number(current_km) } : {}),
       })
       .subscribe({
         next: (updated) => {
@@ -221,8 +225,9 @@ loadingProfile = signal(false);
         },
         error: (err) => {
           this.savingVehicle.set(false);
-          this.errorMessage.set(
-            err.error?.detail ?? 'No pudimos guardar los cambios.',
+          // debajo del botón: si fuera errorMessage, taparía toda la pantalla
+          this.vehicleSaveError.set(
+            err.error?.detail ?? err.error?.current_km?.[0] ?? 'No pudimos guardar los cambios.',
           );
         },
       });

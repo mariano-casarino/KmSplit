@@ -12,6 +12,9 @@ export interface Vehicle {
   fuel_type: FuelType;
   photo_url: string;
   current_km: number;
+  /** false cuando ya hay liquidaciones: el km se actualiza solo con cada carga.
+   *  Opcional para tolerar un back que todavía no lo manda. */
+  current_km_editable?: boolean;
   split_unassigned_km_all_members: boolean;
   created_at: string;
 }

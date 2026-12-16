@@ -94,13 +94,30 @@ class JoinGroupSerializer(serializers.Serializer):
 
 
 class VehicleSerializer(serializers.ModelSerializer):
+    # El km actual es el inicio del próximo período: con liquidaciones ya no se
+    # edita a mano (cobraría dos veces los mismos km o dejaría km sin repartir).
+    current_km_editable = serializers.SerializerMethodField()
+
     class Meta:
         model = Vehicle
         fields = [
             "id", "group", "name", "fuel_type", "photo_url",
-            "current_km", "split_unassigned_km_all_members", "created_at",
+            "current_km", "current_km_editable", "split_unassigned_km_all_members", "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+
+    def get_current_km_editable(self, obj):
+        return not obj.settlements.exists()
+
+    def validate_current_km(self, value):
+        """Mandar el mismo valor se acepta: el front lo manda siempre al guardar."""
+        vehicle = self.instance
+        if vehicle is not None and value != vehicle.current_km and vehicle.settlements.exists():
+            raise serializers.ValidationError(
+                "Los km se actualizan solos con cada carga. "
+                "Si el km de la última carga quedó mal, editá esa carga."
+            )
+        return value
 
     def get_fields(self):
         # Solo se crean vehículos en grupos propios (un id ajeno responde igual
