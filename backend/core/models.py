@@ -1,6 +1,8 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 
 
@@ -106,6 +108,10 @@ class Vehicle(models.Model):
         return self.name
 
 
+FUEL_AMOUNT_MIN_MESSAGE = "El monto tiene que ser mayor a cero."
+FUEL_LITERS_MIN_MESSAGE = "Los litros tienen que ser mayores a cero."
+
+
 class FuelLoad(models.Model):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="fuel_loads")
     loaded_by = models.ForeignKey(
@@ -113,8 +119,16 @@ class FuelLoad(models.Model):
     )
     load_date = models.DateField()
     odometer_km = models.PositiveIntegerField()
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    liters = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    # Un monto en cero o negativo arma una liquidación en la que todos "deben"
+    # plata negativa; litros en cero rompen la estimación del período.
+    amount = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"), message=FUEL_AMOUNT_MIN_MESSAGE)],
+    )
+    liters = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.01"), message=FUEL_LITERS_MIN_MESSAGE)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

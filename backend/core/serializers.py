@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
 from .models import (
+    FUEL_AMOUNT_MIN_MESSAGE,
+    FUEL_LITERS_MIN_MESSAGE,
     FuelLoad,
     Group,
     GroupMembership,
@@ -175,6 +177,11 @@ class FuelLoadSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
         model = FuelLoad
         fields = ["id", "vehicle", "loaded_by", "load_date", "odometer_km", "amount", "liters", "created_at"]
         read_only_fields = ["id", "loaded_by", "created_at"]
+        # DRF toma el mínimo de los validadores del modelo pero no su mensaje
+        extra_kwargs = {
+            "amount": {"error_messages": {"min_value": FUEL_AMOUNT_MIN_MESSAGE}},
+            "liters": {"error_messages": {"min_value": FUEL_LITERS_MIN_MESSAGE}},
+        }
 
     def validate_odometer_km(self, value):
         """El odómetro de una carga nunca puede ir en retroceso.

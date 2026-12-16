@@ -182,8 +182,9 @@ export class FuelLoadFormComponent {
   form = this.fb.nonNullable.group({
     load_date: [this.today(), Validators.required],
     odometer_km: [null as number | null, [Validators.required, Validators.min(0)]],
-    amount: [null as number | null, [Validators.required, Validators.min(0)]],
-    liters: [null as number | null],
+    // mismos mínimos que el back: $0,01 y, si se cargan, 0,01 litros
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    liters: [null as number | null, [Validators.min(0.01)]],
   });
 
   submit(): void {
@@ -191,7 +192,7 @@ export class FuelLoadFormComponent {
       this.form.markAllAsTouched();
       // sin esto el submit era un no-op silencioso: se tocaba "Guardar cambios"
       // y no pasaba nada, sin decir qué faltaba
-      this.errorMessage.set('Revisá la fecha, el km y el monto antes de guardar.');
+      this.errorMessage.set('Revisá la fecha, el km, el monto y los litros antes de guardar.');
       return;
     }
 
@@ -239,7 +240,10 @@ export class FuelLoadFormComponent {
       error: (err) => {
         this.loading.set(false);
         this.errorMessage.set(
-          err.error?.odometer_km?.[0] ?? 'No pudimos guardar la carga. Revisá los datos.',
+          err.error?.odometer_km?.[0] ??
+            err.error?.amount?.[0] ??
+            err.error?.liters?.[0] ??
+            'No pudimos guardar la carga. Revisá los datos.',
         );
       },
     });
