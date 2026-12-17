@@ -182,6 +182,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    # IntegrityError -> 409 con mensaje claro, nunca 500 (M-07)
+    "EXCEPTION_HANDLER": "core.exceptions.api_exception_handler",
     # Sin throttle global: cada request pagaba 2 operaciones a Redis (anon +
     # user). Solo se throttlea login/register (rate limit anti-brute-force),
     # que se declaran como ScopedRateThrottle en esas vistas.

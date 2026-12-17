@@ -13,6 +13,7 @@ from fractions import Fraction
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db.models import Max
 
 from core import services
 from core.models import FuelLoad, Group, GroupMembership, Settlement, Trip, Vehicle
@@ -145,6 +146,10 @@ def build_history(rng, index):
         )
         event = rng.random()
         if event < 0.45:
+            # como la API: un viaje nuevo nunca se superpone con otro (un viaje
+            # editado o cargado tarde puede haber pasado el cursor)
+            last_end = Trip.objects.filter(vehicle=vehicle).aggregate(m=Max("end_km"))["m"]
+            cursor = max(cursor, last_end or cursor)
             start = cursor + rng.choice([0, 0, 0, rng.randint(1, 40)])
             end = start + rng.randint(1, 120)
             trip = Trip.objects.create(

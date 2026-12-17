@@ -1,8 +1,11 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.cache import cache
+from django.db import transaction
 
-from .models import FuelLoad, GroupMembership, Notification, Settlement, SettlementDetail, Trip
+from .models import (
+    FuelLoad, GroupMembership, Notification, Settlement, SettlementDetail, Trip, Vehicle,
+)
 
 DASHBOARD_CACHE_TTL = 300
 
@@ -16,10 +19,25 @@ def dashboard_cache_key(vehicle_id):
     return f"dashboard:vehicle:{vehicle_id}"
 
 
+def lock_vehicles(*vehicle_ids):
+    """Bloquea las filas de esos vehículos hasta el final de la transacción
+    (M-07): las escrituras de un mismo vehículo pasan de a una, desde la
+    validación hasta el recálculo. Se bloquean en orden de id para que dos
+    requests nunca se esperen mutuamente. Tiene que llamarse dentro de un
+    transaction.atomic()."""
+    ids = sorted({vehicle_id for vehicle_id in vehicle_ids if vehicle_id is not None})
+    if ids:
+        list(Vehicle.objects.select_for_update().filter(pk__in=ids).order_by("pk").only("pk"))
+
+
 def invalidate_vehicle_dashboard(vehicle_id):
     """Invalida la cache del payload del dashboard cuando cambian sus datos
-    (viajes, cargas, liquidaciones o miembros del grupo)."""
-    cache.delete(dashboard_cache_key(vehicle_id))
+    (viajes, cargas, liquidaciones o miembros del grupo).
+
+    Se borra después del commit (M-07): si la escritura se deshace, la cache
+    sigue valiendo, y no se sale a Redis con el vehículo bloqueado."""
+    key = dashboard_cache_key(vehicle_id)
+    transaction.on_commit(lambda: cache.delete(key), robust=True)
 
 
 def notify_members(actor, vehicle, kind, message, link="", record_id=None):
@@ -30,7 +48,17 @@ def notify_members(actor, vehicle, kind, message, link="", record_id=None):
 
     `record_id` guarda el id del viaje/carga que originó el aviso para que el
     frontend pueda abrir ese registro puntual y resaltarlo.
+
+    Los avisos se crean después del commit (M-07): si la escritura se deshace
+    no se avisa nada, y si falla el aviso el registro igual queda guardado.
     """
+    transaction.on_commit(
+        lambda: _create_notifications(actor, vehicle, kind, message, link, record_id),
+        robust=True,
+    )
+
+
+def _create_notifications(actor, vehicle, kind, message, link, record_id):
     members = (
         GroupMembership.objects.filter(group_id=vehicle.group_id, is_active=True)
         .exclude(user=actor)
@@ -126,6 +154,7 @@ def used_equal_split(settlement, details):
     return not any(d.registered_km > 0 for d in members)
 
 
+@transaction.atomic
 def recalculate_settlement(settlement):
     """
     Recalcula desde cero el reparto de un settlement: vuelve a sumar los km de
@@ -144,6 +173,9 @@ def recalculate_settlement(settlement):
     400), aporta solo la parte que cae dentro de ESTE settlement (200→300 para
     la primera, 300→400 para la segunda). Así una carga siempre captura la parte
     del viaje que le corresponde, sin depender de a qué settlement apunta el FK.
+
+    Corre en una transacción: si algo falla después de borrar las partes
+    viejas, quedan las de antes (M-07).
     """
     vehicle = settlement.vehicle
     period_start = settlement.period_start_km

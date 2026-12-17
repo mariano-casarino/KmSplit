@@ -2,8 +2,31 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields.ranges import IntegerRangeField, RangeBoundary, RangeOperators
 from django.core.validators import MinValueValidator
 from django.db import models
+
+
+def km_range(start_field, end_field):
+    """Tramo de km semiabierto [inicio, fin): uno puede empezar justo donde
+    termina otro (viajes o períodos consecutivos) sin contar como superpuesto."""
+    return models.Func(
+        models.F(start_field), models.F(end_field), RangeBoundary(),
+        function="int4range", output_field=IntegerRangeField(),
+    )
+
+
+def no_km_overlap(name, start_field, end_field):
+    """Red de seguridad de M-07: la base rechaza dos tramos superpuestos del
+    mismo vehículo aunque la validación no se entere (requests concurrentes)."""
+    return ExclusionConstraint(
+        name=name,
+        expressions=[
+            ("vehicle", RangeOperators.EQUAL),
+            (km_range(start_field, end_field), RangeOperators.OVERLAPS),
+        ],
+    )
 
 
 def generate_invite_code():
@@ -188,6 +211,7 @@ class Settlement(models.Model):
                 name="settlement_vehicle_km_idx",
             )
         ]
+        constraints = [no_km_overlap("settlement_km_no_overlap", "period_start_km", "period_end_km")]
 
     def __str__(self):
         return f"Liquidación {self.vehicle.name} ({self.period_start_km}-{self.period_end_km} km)"
@@ -225,6 +249,7 @@ class Trip(models.Model):
             models.Index(fields=["vehicle", "trip_date"]),
             models.Index(fields=["vehicle", "start_km", "end_km"]),
         ]
+        constraints = [no_km_overlap("trip_km_no_overlap", "start_km", "end_km")]
 
     def save(self, *args, **kwargs):
         self.km_traveled = self.end_km - self.start_km

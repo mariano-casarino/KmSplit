@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection, models
+from django.db import connection, models, transaction
 from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
@@ -48,6 +48,48 @@ def _delete_without_history(instance, vehicles, message):
         raise Conflict(message)
 
 
+class LockVehicleOnWriteMixin:
+    """M-07: crear, editar o borrar corre en una transacción y con la fila del
+    vehículo bloqueada desde la validación hasta el recálculo. Así dos
+    requests del mismo vehículo pasan de a una (la segunda valida contra lo que
+    dejó la primera) y, si algo falla, no queda nada a medias.
+
+    Lo que sale de la base (cache, notificaciones, backup a Sheets) va con
+    transaction.on_commit: corre después del commit, con el bloqueo liberado."""
+
+    # cómo se llega al id del vehículo desde el objeto de la vista
+    locked_vehicle_attr = "vehicle_id"
+
+    def _requested_vehicle_id(self, request):
+        """El vehículo que viene en el body, si el usuario lo puede ver (si no,
+        la validación lo rechaza igual y no hace falta bloquear nada)."""
+        try:
+            vehicle_id = int(request.data.get("vehicle"))
+        except (AttributeError, TypeError, ValueError):
+            return None
+        visible = Vehicle.objects.filter(
+            pk=vehicle_id, group__members__user=request.user, group__members__is_active=True,
+        ).exists()
+        return vehicle_id if visible else None
+
+    def create(self, request, *args, **kwargs):
+        with transaction.atomic():
+            services.lock_vehicles(self._requested_vehicle_id(request))
+            return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        with transaction.atomic():
+            current = getattr(self.get_object(), self.locked_vehicle_attr)
+            services.lock_vehicles(current, self._requested_vehicle_id(request))
+            # super() vuelve a leer el objeto, ya con el vehículo bloqueado
+            return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        with transaction.atomic():
+            services.lock_vehicles(getattr(self.get_object(), self.locked_vehicle_attr))
+            return super().destroy(request, *args, **kwargs)
+
+
 def health_check(request):
     """GET /api/health/ — sin auth. Lo usan los pings de keep-alive
     (UptimeRobot o el cron de Vercel) para mantener el container despierto,
@@ -88,12 +130,15 @@ class GroupViewSet(viewsets.ModelViewSet):
         ).distinct()
 
     def perform_destroy(self, instance):
-        # el permiso ya validó que sea el owner
-        _delete_without_history(
-            instance,
-            instance.vehicles.all(),
-            "El grupo tiene viajes o cargas registradas, así que no se puede eliminar.",
-        )
+        # el permiso ya validó que sea el owner. Primero los vehículos, como
+        # toda escritura (M-07); el historial se revisa ya con el bloqueo.
+        with transaction.atomic():
+            services.lock_vehicles(*instance.vehicles.values_list("pk", flat=True))
+            _delete_without_history(
+                instance,
+                instance.vehicles.all(),
+                "El grupo tiene viajes o cargas registradas, así que no se puede eliminar.",
+            )
 
     @action(detail=False, methods=["post"])
     def join(self, request):
@@ -136,8 +181,13 @@ class GroupViewSet(viewsets.ModelViewSet):
             )
             if successor is None:
                 # el dueño era el único integrante -> no queda nadie para hacerse
-                # cargo, así que el grupo se elimina (y sus vehículos con él)
-                group.delete()
+                # cargo, así que el grupo se elimina (y sus vehículos con él).
+                # Primero se bloquean los vehículos, como toda escritura (M-07):
+                # si no, el borrado en cascada toma viajes y partes antes que el
+                # vehículo y se cruza con una edición en curso.
+                with transaction.atomic():
+                    services.lock_vehicles(*group.vehicles.values_list("pk", flat=True))
+                    group.delete()
                 return Response(
                     {"detail": "Eras el único integrante, así que el grupo se eliminó."},
                     status=status.HTTP_200_OK,
@@ -201,8 +251,11 @@ class GroupViewSet(viewsets.ModelViewSet):
         return Response(GroupMembershipSerializer(target).data)
 
 
-class VehicleViewSet(viewsets.ModelViewSet):
+class VehicleViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
     serializer_class = VehicleSerializer
+    # editar el vehículo guarda la fila entera, current_km incluido: sin el
+    # bloqueo, una carga que entraba en el medio quedaba pisada
+    locked_vehicle_attr = "pk"
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
@@ -300,7 +353,7 @@ class VehicleViewSet(viewsets.ModelViewSet):
         )
 
 
-class TripViewSet(viewsets.ModelViewSet):
+class TripViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
     serializer_class = TripSerializer
     permission_classes = [permissions.IsAuthenticated]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -319,9 +372,6 @@ class TripViewSet(viewsets.ModelViewSet):
         trip = serializer.save(user=self.request.user)
         services.assign_and_recalculate_trip(trip)
         services.invalidate_vehicle_dashboard(trip.vehicle_id)
-        # Las operaciones de autocommit de Django no dejan transacción abierta,
-        # así que el aviso se crea enseguida (sin on_commit: ese callback no
-        # corre dentro de una transacción de test, que se revierte al final).
         services.notify_members(
             actor=self.request.user,
             vehicle=trip.vehicle,
@@ -350,7 +400,7 @@ class TripViewSet(viewsets.ModelViewSet):
         return [permissions.IsAuthenticated()]
 
 
-class FuelLoadViewSet(viewsets.ModelViewSet):
+class FuelLoadViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
     serializer_class = FuelLoadSerializer
     permission_classes = [permissions.IsAuthenticated]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -425,11 +475,16 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
         new_status = request.data.get("status")
         if new_status not in ("pendiente", "pagado"):
             return Response({"detail": "Estado inválido"}, status=status.HTTP_400_BAD_REQUEST)
-        settlement.status = new_status
-        settlement.status_updated_by = request.user
-        settlement.save()
-        services.invalidate_vehicle_dashboard(settlement.vehicle_id)
-        return Response(SettlementSerializer(settlement).data)
+        with transaction.atomic():
+            # M-07: guardar la liquidación entera pisaba lo que un recálculo
+            # cambiara en el medio (los km sin registrar)
+            services.lock_vehicles(settlement.vehicle_id)
+            settlement.refresh_from_db()
+            settlement.status = new_status
+            settlement.status_updated_by = request.user
+            settlement.save(update_fields=["status", "status_updated_by"])
+            services.invalidate_vehicle_dashboard(settlement.vehicle_id)
+            return Response(SettlementSerializer(settlement).data)
 
     @action(detail=True, methods=["patch"], url_path="details/(?P<detail_id>[^/.]+)/mark_paid")
     def mark_detail_paid(self, request, pk=None, detail_id=None):
@@ -440,24 +495,30 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
                 {"detail": "Solo quien registró la carga puede marcar los pagos"},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        detail = settlement.details.filter(id=detail_id).first()
-        if not detail:
-            return Response({"detail": "Detalle no encontrado"}, status=status.HTTP_404_NOT_FOUND)
         paid = bool(request.data.get("paid", True))
-        detail.paid = paid
-        if paid:
-            from django.utils import timezone
-            # lo que pagó: contra esto se comparan los recálculos (M-10)
-            detail.paid_amount = detail.amount_owed
-            detail.paid_at = timezone.now()
-            detail.paid_by = request.user
-        else:
-            detail.paid_amount = None
-            detail.paid_at = None
-            detail.paid_by = None
-        detail.save()
-        services.invalidate_vehicle_dashboard(settlement.vehicle_id)
-        return Response(SettlementSerializer(settlement).data)
+        with transaction.atomic():
+            # M-07: con el vehículo bloqueado ningún recálculo puede borrar y
+            # recrear las partes en el medio. Antes, guardar una parte que el
+            # recálculo ya había borrado la volvía a insertar (parte repetida).
+            services.lock_vehicles(settlement.vehicle_id)
+            settlement.refresh_from_db()
+            detail = settlement.details.filter(id=detail_id).first()
+            if not detail:
+                return Response({"detail": "Detalle no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+            detail.paid = paid
+            if paid:
+                # lo que pagó: contra esto se comparan los recálculos (M-10)
+                detail.paid_amount = detail.amount_owed
+                detail.paid_at = timezone.now()
+                detail.paid_by = request.user
+            else:
+                detail.paid_amount = None
+                detail.paid_at = None
+                detail.paid_by = None
+            # update_fields: si la fila ya no existiera, falla en vez de insertarla
+            detail.save(update_fields=["paid", "paid_amount", "paid_at", "paid_by"])
+            services.invalidate_vehicle_dashboard(settlement.vehicle_id)
+            return Response(SettlementSerializer(settlement).data)
 
 
 class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
