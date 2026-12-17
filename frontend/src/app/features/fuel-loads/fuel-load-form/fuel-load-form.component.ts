@@ -244,6 +244,8 @@ export class FuelLoadFormComponent {
           err.error?.odometer_km?.[0] ??
             err.error?.amount?.[0] ??
             err.error?.liters?.[0] ??
+            // 409: el back explica el choque (M-07); el 403 sigue con el texto de abajo
+            (err.status === 409 ? err.error?.detail : null) ??
             'No pudimos guardar la carga. Revisá los datos.',
         );
       },

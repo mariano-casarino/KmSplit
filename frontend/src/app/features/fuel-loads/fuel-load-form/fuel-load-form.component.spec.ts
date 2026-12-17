@@ -259,4 +259,46 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
     expect(fixture.componentInstance.errorMessage()).toBe('El monto tiene que ser mayor a cero.');
     drain();
   });
+
+  it('un 409 muestra el mensaje del back; el error del odómetro va primero', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush(
+        { detail: 'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(text(fixture)).toContain(
+      'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
+    );
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush(
+        { odometer_km: ['Se registró otra carga al mismo tiempo. Actualizá la pantalla y probá de nuevo.'] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'Se registró otra carga al mismo tiempo. Actualizá la pantalla y probá de nuevo.',
+    );
+    drain();
+  });
+
+  it('un 403 sigue mostrando el texto de siempre, no el detail', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush({ detail: 'No tiene permiso para realizar esta acción.' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorMessage()).toBe('No pudimos guardar la carga. Revisá los datos.');
+    drain();
+  });
 });
