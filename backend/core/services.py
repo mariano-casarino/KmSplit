@@ -47,8 +47,27 @@ def notify_members(actor, vehicle, kind, message, link="", record_id=None):
         Notification.objects.bulk_create(notifications)
 
 
-def _quantize(value):
-    return Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+def largest_remainder(weights, denominator, units, tiebreak):
+    """Reparte `units` (centavos, centésimos de punto o de km) en proporción a
+    weights[k] / denominator, con números enteros y sin errores de redondeo.
+
+    Cada uno recibe su parte redondeada hacia abajo, y lo que falta para llegar
+    al total va de a una unidad a los restos más grandes. Si empatan, decide
+    `tiebreak(k)`: el menor primero. Si los pesos suman `denominator`, el
+    resultado suma exactamente `units`."""
+    floors = {k: w * units // denominator for k, w in weights.items()}
+    remainders = {k: w * units % denominator for k, w in weights.items()}
+    exact_total = sum(weights.values()) * units
+    target = (2 * exact_total + denominator) // (2 * denominator)  # redondeo half up
+    missing = target - sum(floors.values())
+    ranking = sorted(weights, key=lambda k: (-remainders[k], tiebreak(k)))
+    for k in ranking[:missing]:
+        floors[k] += 1
+    return floors
+
+
+def _hundredths(units):
+    return Decimal(units).scaleb(-2)
 
 
 def find_settlement_for_trip(trip):
@@ -142,8 +161,30 @@ def recalculate_settlement(settlement):
         # solo entre quienes manejaron en este período y eran integrantes
         split_user_ids = members & set(registered_by_user)
 
+    # Reparto al centavo (resto mayor). Los km de cada uno se multiplican por la
+    # cantidad n de los que reparten los sin registrar, así todo queda en
+    # enteros: la persona k pesa registered_k * n, más U si entra en el reparto,
+    # sobre n * T km en total. Los empates van primero al que cargó y después
+    # por id de usuario.
+    loader_id = settlement.fuel_load.loaded_by_id
     share_count = len(split_user_ids) or 1  # evita división por cero
-    unassigned_share = Decimal(unassigned_km) / Decimal(share_count)
+    total_km = max(period_total_km, registered_km_total, 1)
+    weights = {
+        user_id: registered_by_user.get(user_id, 0) * share_count
+        + (unassigned_km if user_id in split_user_ids else 0)
+        for user_id in participants
+    }
+
+    def tiebreak(user_id):
+        return (user_id != loader_id, user_id)
+
+    total_cents = int((settlement.total_amount * 100).to_integral_value(ROUND_HALF_UP))
+    cents = largest_remainder(weights, share_count * total_km, total_cents, tiebreak)
+    percent_hundredths = largest_remainder(weights, share_count * total_km, 10_000, tiebreak)
+    share_hundredths = largest_remainder(
+        {user_id: int(user_id in split_user_ids) for user_id in participants},
+        share_count, 100 * unassigned_km, tiebreak,
+    )
 
     # Preservar estado de pago al recalcular (se regeneran los detalles)
     previous_paid = {
@@ -153,19 +194,10 @@ def recalculate_settlement(settlement):
 
     settlement.details.all().delete()
 
-    loader_id = settlement.fuel_load.loaded_by_id
     details = []
     for user_id in sorted(participants):
         registered_km = registered_by_user.get(user_id, 0)
-        share = unassigned_share if user_id in split_user_ids else Decimal("0")
-        km_driven = Decimal(registered_km) + share
-
-        if period_total_km > 0:
-            percentage = (km_driven / Decimal(period_total_km)) * Decimal("100")
-        else:
-            percentage = Decimal("0")
-
-        amount_owed = (percentage / Decimal("100")) * settlement.total_amount
+        share = _hundredths(share_hundredths[user_id])
 
         # Quien registró la carga queda marcado como pagado automáticamente.
         # Se preserva el estado previo de otros integrantes si existía.
@@ -183,10 +215,10 @@ def recalculate_settlement(settlement):
                 user_id=user_id,
                 was_active_member=user_id in members,
                 registered_km=registered_km,
-                unassigned_km_share=_quantize(share),
-                km_driven=_quantize(km_driven),
-                percentage=_quantize(percentage),
-                amount_owed=_quantize(amount_owed),
+                unassigned_km_share=share,
+                km_driven=registered_km + share,
+                percentage=_hundredths(percent_hundredths[user_id]),
+                amount_owed=_hundredths(cents[user_id]),
                 paid=paid,
                 paid_at=paid_at,
                 paid_by_id=paid_by_id,

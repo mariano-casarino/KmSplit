@@ -62,9 +62,12 @@ class TestSettlementMath:
         assert settlement.unassigned_km == 10
         details = {d.user_id: d for d in settlement.details.all()}
 
-        # los 10 km sin asignar se reparten entre los 3, aunque 2 no manejaron nada
-        for user in (owner, admin, member):
-            assert details[user.id].unassigned_km_share == Decimal("3.33")
+        # los 10 km sin asignar se reparten entre los 3, aunque 2 no manejaron
+        # nada; el centésimo que sobra va al que cargó (M-08)
+        assert details[owner.id].unassigned_km_share == Decimal("3.34")
+        assert details[admin.id].unassigned_km_share == Decimal("3.33")
+        assert details[member.id].unassigned_km_share == Decimal("3.33")
+        assert_parts_sum_total(settlement)
 
         assert details[member.id].registered_km == 0
         assert details[member.id].km_driven == Decimal("3.33")  # "derecho de piso"
