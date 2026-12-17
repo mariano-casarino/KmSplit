@@ -108,6 +108,25 @@ describe('estimateOpenPeriod', () => {
     ]);
   });
 
+  it('si no manejó ningún integrante, los km en común van en partes iguales', () => {
+    // M-09: con "solo quienes manejaron" y sin integrantes que hayan manejado,
+    // la liquidación reparte los km sin registrar entre todos.
+    const estimate = estimateOpenPeriod({
+      ...BASE,
+      ...historic(),
+      trips: [
+        { userId: 3, startKm: 1000, endKm: 1030 },
+        { userId: 3, startKm: 1070, endKm: 1100 },
+      ],
+    });
+
+    expect(estimate.unassignedKm).toBe(40);
+    expect(estimate.members).toEqual([
+      { userId: 1, km: 0, sharedKm: 20, estimatedCost: 2_000 },
+      { userId: 2, km: 0, sharedKm: 20, estimatedCost: 2_000 },
+    ]);
+  });
+
   it('usa el precio de la última carga con litros para estimar el gasto de hoy', () => {
     const estimate = estimateOpenPeriod({
       ...BASE,

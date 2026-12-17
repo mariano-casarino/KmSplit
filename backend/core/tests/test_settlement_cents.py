@@ -208,16 +208,6 @@ def build_history(rng, index):
             vehicle.save(update_fields=["split_unassigned_km_all_members"])
 
 
-def nobody_takes_the_unassigned_km(settlement, details):
-    """Con "solo entre quienes manejaron" y sin ningún integrante que haya
-    manejado, los km sin registrar no los toma nadie: es M-09."""
-    return (
-        settlement.unassigned_km > 0
-        and not services.split_all_members(settlement)
-        and not any(d.was_active_member and d.registered_km > 0 for d in details)
-    )
-
-
 def test_300_random_settlements_add_up_exactly():
     rng = random.Random(20261217)
     for index in range(30):
@@ -225,13 +215,8 @@ def test_300_random_settlements_add_up_exactly():
 
     settlements = list(Settlement.objects.select_related("vehicle", "fuel_load"))
     assert len(settlements) == 300
-    checked = 0
     for settlement in settlements:
         details = list(settlement.details.all())
-        if nobody_takes_the_unassigned_km(settlement, details):
-            continue
-        checked += 1
-
         period_km = settlement.period_end_km - settlement.period_start_km
         registered = sum(d.registered_km for d in details)
         total_km = max(period_km, registered)
@@ -249,6 +234,3 @@ def test_300_random_settlements_add_up_exactly():
             weight = d.registered_km * n + (settlement.unassigned_km if d in in_split else 0)
             exact = Fraction(settlement.total_amount) * weight / (n * total_km)
             assert abs(Fraction(d.amount_owed) - exact) < Fraction(1, 100), context
-
-    # los que quedan afuera son el caso de M-09, que todavía no se resolvió
-    assert checked > 250

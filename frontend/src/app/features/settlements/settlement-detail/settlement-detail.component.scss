@@ -144,6 +144,12 @@
   color: var(--gray-900);
 }
 
+/* Aclaración del reparto en partes iguales cuando no manejó ningún integrante. */
+.split-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
 /* Quien figura en la liquidación pero hoy no está en el grupo. */
 .former-member {
   font-weight: 400;

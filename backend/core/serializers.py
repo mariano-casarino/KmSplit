@@ -12,6 +12,7 @@ from .models import (
     Trip,
     Vehicle,
 )
+from .services import used_equal_split
 from .validators import validate_image_data_uri
 
 
@@ -258,6 +259,7 @@ class SettlementSerializer(serializers.ModelSerializer):
     load_date = serializers.DateField(source="fuel_load.load_date", read_only=True)
     loaded_by = serializers.IntegerField(source="fuel_load.loaded_by_id", read_only=True)
     loaded_by_name = serializers.CharField(source="fuel_load.loaded_by.name", read_only=True)
+    equal_split = serializers.SerializerMethodField()
 
     class Meta:
         model = Settlement
@@ -265,5 +267,11 @@ class SettlementSerializer(serializers.ModelSerializer):
             "id", "vehicle", "fuel_load", "period_start_km", "period_end_km",
             "total_amount", "unassigned_km", "status", "status_updated_by",
             "created_at", "load_date", "loaded_by", "loaded_by_name", "details",
+            "equal_split",
         ]
         read_only_fields = fields
+
+    def get_equal_split(self, obj):
+        """True si no manejó ningún integrante y los km sin registrar se
+        repartieron en partes iguales (M-09)."""
+        return used_equal_split(obj, list(obj.details.all()))

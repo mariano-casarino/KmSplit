@@ -30,4 +30,7 @@ export interface Settlement {
   loaded_by_name: string;
   created_at: string;
   details: SettlementDetail[];
+  /** No manejó ningún integrante y los km sin registrar se repartieron en
+   *  partes iguales. Opcional: el back anterior a M-09 no lo manda. */
+  equal_split?: boolean;
 }

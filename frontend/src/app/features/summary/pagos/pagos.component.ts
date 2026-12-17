@@ -19,6 +19,7 @@ import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { formatKm, formatMoney } from '../../../core/utils/format-args';
 import { activeMemberIds } from '../../../core/utils/members';
+import { equalSplitNote } from '../../../core/utils/settlement-note';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
@@ -174,6 +175,10 @@ export class PagosComponent implements OnInit {
     const km = this.periodKm(s);
     if (km <= 0) return null;
     return km / liters;
+  }
+
+  splitNote(s: Settlement): string | null {
+    return equalSplitNote(s);
   }
 
   sortedDetails(s: Settlement): SettlementDetail[] {

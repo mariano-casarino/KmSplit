@@ -118,6 +118,9 @@
                 </div>
 
                 <div class="section-title inner">Desglose por integrante</div>
+                @if (splitNote(s); as note) {
+                  <p class="muted split-note">{{ note }}</p>
+                }
                 <div class="details-list">
                   @for (detail of sortedDetails(s); track detail.id) {
                     <div class="detail-row">

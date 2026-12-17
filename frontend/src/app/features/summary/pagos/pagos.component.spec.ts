@@ -129,3 +129,77 @@ describe('PagosComponent (quien ya no está en el grupo)', () => {
     }
   });
 });
+
+describe('PagosComponent (nota de partes iguales)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PagosComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: paramMap({ id: '3' }),
+              queryParamMap: paramMap({}),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  /** La liquidación 9 con equal_split y los km propios indicados por persona. */
+  function render(equalSplit: boolean, registeredKm: Record<number, number>): string {
+    const settlement = DASHBOARD.settlements[0];
+    const dashboard = {
+      ...DASHBOARD,
+      settlements: [
+        {
+          ...settlement,
+          equal_split: equalSplit,
+          details: settlement.details.map((d) => ({ ...d, registered_km: registeredKm[d.user] ?? 0 })),
+        },
+      ],
+    };
+    const fixture = TestBed.createComponent(PagosComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano' });
+    http.expectOne((r) => r.url.endsWith('/vehicles/3/dashboard/')).flush(dashboard);
+    fixture.detectChanges();
+    for (const req of http.match(() => true)) {
+      if (req.request.url.endsWith('/fuel-loads/5/')) {
+        req.flush({ id: 5, vehicle: 3, loaded_by: 1, odometer_km: 1100, amount: '10000.00', liters: null });
+      } else {
+        req.flush(req.request.url.includes('unread_count') ? { count: 0 } : []);
+      }
+    }
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('si nadie registró viajes, lo aclara', () => {
+    expect(render(true, {})).toContain(
+      'Nadie registró viajes en este período: se repartió en partes iguales entre todos.',
+    );
+  });
+
+  it('si solo manejó alguien que no era integrante, lo aclara distinto', () => {
+    const text = render(true, { 3: 30 });
+    expect(text).toContain(
+      'Ningún integrante registró viajes en este período: los km sin registrar se repartieron en partes iguales entre los integrantes.',
+    );
+    expect(text).not.toContain('Nadie registró viajes');
+  });
+
+  it('sin la marca no muestra ninguna nota', () => {
+    const text = render(false, {});
+    expect(text).not.toContain('partes iguales');
+  });
+});

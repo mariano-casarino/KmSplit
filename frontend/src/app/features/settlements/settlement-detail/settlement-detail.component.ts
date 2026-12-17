@@ -10,6 +10,7 @@ import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { activeMemberIds } from '../../../core/utils/members';
+import { equalSplitNote } from '../../../core/utils/settlement-note';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -92,6 +93,11 @@ export class SettlementDetailComponent implements OnInit {
     const km = this.periodKm();
     if (km <= 0) return null;
     return km / liters;
+  });
+
+  splitNote = computed(() => {
+    const s = this.settlement();
+    return s ? equalSplitNote(s) : null;
   });
 
   sortedDetails = computed(() => {

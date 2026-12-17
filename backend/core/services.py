@@ -92,6 +92,25 @@ def split_all_members(settlement):
     return settlement.vehicle.split_unassigned_km_all_members
 
 
+def used_equal_split(settlement, details):
+    """True si los km sin registrar se repartieron en partes iguales porque la
+    regla es "solo entre quienes manejaron" y no manejó ningún integrante. El
+    front lo aclara con una nota en la liquidación.
+
+    Si nadie recibió km sin registrar, la liquidación es anterior a este
+    cambio y todavía no se recalculó: ahí no corresponde la nota."""
+    if settlement.unassigned_km == 0:
+        return False
+    if not any(d.unassigned_km_share > 0 for d in details):
+        return False
+    members = [d for d in details if d.was_active_member]
+    if not members:
+        return True
+    if split_all_members(settlement):
+        return False
+    return not any(d.registered_km > 0 for d in members)
+
+
 def recalculate_settlement(settlement):
     """
     Recalcula desde cero el reparto de un settlement: vuelve a sumar los km de
@@ -160,6 +179,11 @@ def recalculate_settlement(settlement):
     else:
         # solo entre quienes manejaron en este período y eran integrantes
         split_user_ids = members & set(registered_by_user)
+    if not split_user_ids:
+        # No manejó ningún integrante: los km sin registrar van en partes
+        # iguales entre los integrantes, y si no hay ninguno, entre todos los
+        # que participan. Así nunca quedan sin pagar.
+        split_user_ids = set(members) or set(participants)
 
     # Reparto al centavo (resto mayor). Los km de cada uno se multiplican por la
     # cantidad n de los que reparten los sin registrar, así todo queda en

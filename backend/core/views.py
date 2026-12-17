@@ -240,7 +240,10 @@ class VehicleViewSet(viewsets.ModelViewSet):
         fuel_loads = FuelLoad.objects.filter(vehicle=vehicle).select_related(
             "loaded_by"
         ).order_by("-load_date")
-        settlements = Settlement.objects.filter(vehicle=vehicle).prefetch_related(
+        # vehicle: equal_split lo lee en las liquidaciones sin regla guardada
+        settlements = Settlement.objects.filter(vehicle=vehicle).select_related(
+            "vehicle"
+        ).prefetch_related(
             "details", "details__user", "fuel_load", "fuel_load__loaded_by"
         ).order_by("-created_at")
 
@@ -404,7 +407,7 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
         qs = Settlement.objects.filter(
             vehicle__group__members__user=self.request.user,
             vehicle__group__members__is_active=True,
-        ).distinct()
+        ).distinct().select_related("vehicle")
         vehicle_id = self.request.query_params.get("vehicle")
         if vehicle_id:
             qs = qs.filter(vehicle_id=vehicle_id)
