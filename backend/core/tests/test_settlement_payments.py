@@ -248,3 +248,58 @@ def test_someone_who_paid_and_stops_taking_part_keeps_a_row(family, vehicle, mak
     mark(client, settlement, row, True)
     services.recalculate_settlement(settlement)
     assert not SettlementDetail.objects.filter(settlement=settlement, user=ana).exists()
+
+
+class TestMoneyToRefundIsNeverLost:
+    """Una parte con algo pagado y monto nuevo en $0 no desaparece en ningún
+    recálculo mientras no esté tildada como devuelta."""
+
+    def assert_refund_row(self, settlement, user, paid_amount):
+        row = part(settlement, user)
+        assert row.amount_owed == Decimal("0.00")
+        assert row.paid is False
+        assert row.paid_amount == paid_amount
+        assert_parts_sum_total(settlement)
+
+    @pytest.mark.parametrize("paid_before_this_change", [False, True])
+    def test_someone_who_left_the_period(self, family, vehicle, make_user, paid_before_this_change):
+        """Ana no era integrante al cargar: entra por su viaje y pagó $3.000.
+        Si el pago es de antes del deploy no tiene monto guardado y se toma lo
+        que debía."""
+        owner = family["owner"]
+        owner_trip = create_trip(vehicle, owner, 1000, 1040)
+        fuel_load = FuelLoad.objects.create(
+            vehicle=vehicle, loaded_by=owner, load_date="2026-07-10",
+            odometer_km=1100, amount=Decimal("10000.00"),
+        )
+        settlement = services.create_settlement_for_fuel_load(fuel_load)
+        ana = make_user("Ana", "ana@test.com")
+        GroupMembership.objects.create(group=family["group"], user=ana, role="member")
+        ana_trip = create_trip(vehicle, ana, 1040, 1070)
+        mark(loader_client(family), settlement, part(settlement, ana), True)
+        if paid_before_this_change:
+            SettlementDetail.objects.filter(settlement=settlement, user=ana).update(paid_amount=None)
+
+        services.delete_trip_and_recalculate(ana_trip)
+        self.assert_refund_row(settlement, ana, Decimal("3000.00"))
+
+        # más recálculos, por cualquier motivo: la fila sigue
+        services.recalculate_settlement(settlement)
+        move_trip(owner_trip, 1000, 1060)
+        move_trip(owner_trip, 1000, 1040)
+        services.recalculate_settlement(settlement)
+        self.assert_refund_row(settlement, ana, Decimal("3000.00"))
+
+    def test_a_member_who_no_longer_drove(self, family, vehicle, period):
+        """Lucía es integrante, pagó $5.500 y se borra su viaje: con la regla
+        "solo entre quienes manejaron" su parte pasa a $0."""
+        settlement = period["settlement"]
+        lucia_trip = Trip.objects.get(vehicle=vehicle, user=family["admin"])
+
+        services.delete_trip_and_recalculate(lucia_trip)
+        self.assert_refund_row(settlement, family["admin"], Decimal("5500.00"))
+
+        services.recalculate_settlement(settlement)
+        move_trip(period["owner_trip"], 1000, 1050)
+        services.recalculate_settlement(settlement)
+        self.assert_refund_row(settlement, family["admin"], Decimal("5500.00"))
