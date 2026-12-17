@@ -203,3 +203,59 @@ describe('PagosComponent (nota de partes iguales)', () => {
     expect(text).not.toContain('partes iguales');
   });
 });
+
+describe('PagosComponent (pagos con otro monto)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PagosComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: paramMap({ id: '3' }), queryParamMap: paramMap({}) },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function lucia(id: number, amount_owed: number, paid: boolean, paid_amount: number | null) {
+    return {
+      ...DASHBOARD.settlements[0],
+      id,
+      details: [{ ...detail(2, 'Lucía', amount_owed), paid, paid_amount }],
+    };
+  }
+
+  it('el saldo suma solo lo que falta, y muestra cuánto pagó', () => {
+    const dashboard = {
+      ...DASHBOARD,
+      settlements: [
+        lucia(9, 6500, false, 5500), // faltan $1.000
+        lucia(8, 4000, false, 5500), // hay que devolverle: no suma
+        lucia(7, 300, false, null), // no pagó nada
+        lucia(6, 1000.03, true, 1000), // pagada (dentro de la tolerancia)
+      ],
+    };
+    const fixture = TestBed.createComponent(PagosComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 2, name: 'Lucía' });
+    http.expectOne((r) => r.url.endsWith('/vehicles/3/dashboard/')).flush(dashboard);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.saldoAPagar()).toBe(1300);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Pagó $5.500 · faltan $1.000');
+
+    for (const req of http.match(() => true)) {
+      req.flush(req.request.url.includes('unread_count') ? { count: 0 } : []);
+    }
+  });
+});

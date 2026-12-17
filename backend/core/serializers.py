@@ -250,7 +250,7 @@ class SettlementDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id", "user", "user_name", "registered_km",
             "unassigned_km_share", "km_driven", "percentage", "amount_owed",
-            "paid", "paid_at", "paid_by", "paid_by_name",
+            "paid", "paid_amount", "paid_at", "paid_by", "paid_by_name",
         ]
 
 

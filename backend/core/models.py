@@ -264,6 +264,19 @@ class SettlementDetail(models.Model):
         ),
     )
     paid = models.BooleanField(default=False)
+    # Cuánto pagó al marcarse como pagada. Al recalcular, el monto nuevo se
+    # compara contra esto: si la diferencia pasa la tolerancia, vuelve a "sin
+    # pagar" y se muestra cuánto falta o cuánto hay que devolverle.
+    paid_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text=(
+            "Monto pagado. Null si no pagó nada o si se marcó como pagada antes "
+            "de que se guardara: en ese caso se toma lo que debía en el primer recálculo."
+        ),
+    )
     paid_at = models.DateTimeField(null=True, blank=True)
     paid_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -9,6 +9,7 @@ import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { formatKm, formatMoney } from '../../../core/utils/format-args';
+import { pendingAmount } from '../../../core/utils/payments';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
 import { NotificationsBellComponent } from '../../../shared/notifications-bell/notifications-bell.component';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -159,7 +160,7 @@ export class FuelLoadFormComponent {
 
   isSettlementPaid(s: Settlement): boolean {
     if (!s.details || s.details.length === 0) return s.status === 'pagado';
-    return s.details.every((d: any) => Number(d.amount_owed) <= 0 || !!d.paid);
+    return s.details.every((d) => pendingAmount(d) === 0);
   }
 
   settlementLabel(s: Settlement): string {

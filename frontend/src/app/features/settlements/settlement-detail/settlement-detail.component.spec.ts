@@ -205,3 +205,65 @@ describe('SettlementDetailComponent (nota de partes iguales)', () => {
     expect(text).not.toContain('partes iguales');
   });
 });
+
+describe('SettlementDetailComponent (pagos con otro monto)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SettlementDetailComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: paramMap({ id: '3', settlementId: '9' }),
+              queryParamMap: paramMap({}),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('muestra lo que falta y lo que hay que devolver, y deja tildar la fila en $0', () => {
+    const settlement = DASHBOARD.settlements[0];
+    const dashboard = {
+      ...DASHBOARD,
+      settlements: [
+        {
+          ...settlement,
+          details: [
+            { ...detail(1, 'Mariano', 3500), paid: true, paid_amount: null },
+            { ...detail(2, 'Lucía', 6500), paid: false, paid_amount: 5500 },
+            { ...detail(4, 'Ana', 0), paid: false, paid_amount: 3000 },
+          ],
+        },
+      ],
+    };
+    const fixture = TestBed.createComponent(SettlementDetailComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano' });
+    http.expectOne((r) => r.url.endsWith('/vehicles/3/dashboard/')).flush(dashboard);
+    for (const req of http.match((r) => r.url.endsWith('/fuel-loads/5/'))) {
+      req.flush({ id: 5, vehicle: 3, loaded_by: 1, odometer_km: 1100, amount: '10000.00', liters: null });
+    }
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const rows = Array.from(element.querySelectorAll('.detail-row'));
+    const row = (name: string) =>
+      rows.find((r) => r.querySelector('.detail-name')?.textContent?.includes(name))!;
+
+    expect(row('Lucía').textContent).toContain('Pagó $5.500 · faltan $1.000');
+    expect(row('Ana').textContent).toContain('Pagó $3.000 · hay que devolverle $3.000');
+    expect(row('Ana').querySelector('button.paid-checkbox')).not.toBeNull();
+    expect(element.querySelector('.status-badge')?.textContent).toContain('Pendiente (Lucía, Ana)');
+    http.verify();
+  });
+});

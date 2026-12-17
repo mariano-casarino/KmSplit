@@ -19,6 +19,7 @@ import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { formatKm, formatMoney } from '../../../core/utils/format-args';
 import { activeMemberIds } from '../../../core/utils/members';
+import { canTogglePaid, paymentNote, pendingAmount } from '../../../core/utils/payments';
 import { equalSplitNote } from '../../../core/utils/settlement-note';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -90,16 +91,16 @@ export class PagosComponent implements OnInit {
   /** IDs de liquidaciones expandidas. La primera (última) arranca abierta. */
   expandedIds = signal<Set<number>>(new Set());
 
-  /** Saldo a pagar del usuario: suma de amount_owed en períodos no tildados. */
+  /** Saldo a pagar del usuario: lo que le falta pagar en cada liquidación. Si
+   *  ya pagó una parte, suma solo la diferencia; lo que haya que devolverle no
+   *  resta. */
   saldoAPagar = computed(() => {
     const uid = this.currentUserId();
     if (uid == null) return 0;
     let total = 0;
     for (const s of this.settlements()) {
       const detail = s.details?.find((d) => d.user === uid);
-      if (detail && !detail.paid) {
-        total += Number(detail.amount_owed) || 0;
-      }
+      if (detail) total += Math.max(pendingAmount(detail), 0);
     }
     return total;
   });
@@ -185,9 +186,18 @@ export class PagosComponent implements OnInit {
     return [...(s.details ?? [])].sort((a, b) => Number(b.amount_owed) - Number(a.amount_owed));
   }
 
+  /** "Pagó $X · faltan $Y" o "… hay que devolverle $Y", si corresponde. */
+  paymentNote(detail: SettlementDetail): string | null {
+    return paymentNote(detail);
+  }
+
+  canTogglePaid(detail: SettlementDetail): boolean {
+    return canTogglePaid(detail);
+  }
+
   unpaidNames(s: Settlement): string[] {
     return [...(s.details ?? [])]
-      .filter((d) => Number(d.amount_owed) > 0 && !d.paid)
+      .filter((d) => pendingAmount(d) !== 0)
       .sort((a, b) => Number(b.amount_owed) - Number(a.amount_owed))
       .map((d) => d.user_name);
   }
@@ -294,13 +304,13 @@ export class PagosComponent implements OnInit {
 
   isSettlementPaid(s: Settlement): boolean {
     if (!s.details || s.details.length === 0) return s.status === 'pagado';
-    return s.details.every((d) => Number(d.amount_owed) <= 0 || !!d.paid);
+    return s.details.every((d) => pendingAmount(d) === 0);
   }
 
   markDetailPaid(s: Settlement, detailId: number, paid: boolean): void {
     if (!this.canMarkPaid(s)) return;
     const detail = s.details?.find((d) => d.id === detailId);
-    if (detail && Number(detail.amount_owed) <= 0) return;
+    if (detail && !canTogglePaid(detail)) return;
     this.markingPaidId.set(detailId);
     this.settlementService.markDetailPaid(s.id, detailId, paid).subscribe({
       next: (updated) => {

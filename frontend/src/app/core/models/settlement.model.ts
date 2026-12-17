@@ -10,6 +10,8 @@ export interface SettlementDetail {
   percentage: number;
   amount_owed: number;
   paid?: boolean;
+  /** Cuánto pagó al marcarse como pagada (M-10). Null si no pagó. */
+  paid_amount?: number | null;
   paid_at?: string | null;
   paid_by?: number | null;
   paid_by_name?: string | null;

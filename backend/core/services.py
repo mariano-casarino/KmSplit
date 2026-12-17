@@ -6,6 +6,11 @@ from .models import FuelLoad, GroupMembership, Notification, Settlement, Settlem
 
 DASHBOARD_CACHE_TTL = 300
 
+# Diferencia entre lo pagado y lo que corresponde que no devuelve un pago a
+# "sin pagar" (D5): con el reparto al centavo, el primer recálculo de un período
+# viejo puede mover algunos centavos, y no tiene sentido reclamarlos.
+PAID_TOLERANCE = Decimal("0.05")
+
 
 def dashboard_cache_key(vehicle_id):
     return f"dashboard:vehicle:{vehicle_id}"
@@ -92,6 +97,16 @@ def split_all_members(settlement):
     return settlement.vehicle.split_unassigned_km_all_members
 
 
+def paid_reference(detail):
+    """Cuánto pagó esta persona, o None si no pagó. Los pagos marcados antes de
+    que se guardara el monto no lo tienen: se toma lo que debía en ese momento."""
+    if detail.paid_amount is not None:
+        return detail.paid_amount
+    if detail.paid:
+        return detail.amount_owed
+    return None
+
+
 def used_equal_split(settlement, details):
     """True si los km sin registrar se repartieron en partes iguales porque la
     regla es "solo entre quienes manejaron" y no manejó ningún integrante. El
@@ -172,7 +187,14 @@ def recalculate_settlement(settlement):
                 group=vehicle.group, is_active=True
             ).values_list("user_id", flat=True)
         )
-    participants = members | set(registered_by_user)
+    # Quien pagó y dejó de participar (se borró el único viaje de alguien que no
+    # era integrante) conserva su fila en $0: así se ve que hay que devolverle.
+    previous_by_user = {d.user_id: d for d in previous_details}
+    paid_before = {
+        user_id for user_id, d in previous_by_user.items()
+        if (paid_reference(d) or 0) > 0
+    }
+    participants = members | set(registered_by_user) | paid_before
 
     if split_all_members(settlement):
         split_user_ids = set(members)
@@ -183,7 +205,7 @@ def recalculate_settlement(settlement):
         # No manejó ningún integrante: los km sin registrar van en partes
         # iguales entre los integrantes, y si no hay ninguno, entre todos los
         # que participan. Así nunca quedan sin pagar.
-        split_user_ids = set(members) or set(participants)
+        split_user_ids = set(members) or set(registered_by_user)
 
     # Reparto al centavo (resto mayor). Los km de cada uno se multiplican por la
     # cantidad n de los que reparten los sin registrar, así todo queda en
@@ -210,28 +232,26 @@ def recalculate_settlement(settlement):
         share_count, 100 * unassigned_km, tiebreak,
     )
 
-    # Preservar estado de pago al recalcular (se regeneran los detalles)
-    previous_paid = {
-        d.user_id: (d.paid, d.paid_at, d.paid_by_id)
-        for d in previous_details
-    }
-
     settlement.details.all().delete()
 
     details = []
     for user_id in sorted(participants):
         registered_km = registered_by_user.get(user_id, 0)
         share = _hundredths(share_hundredths[user_id])
+        amount_owed = _hundredths(cents[user_id])
 
-        # Quien registró la carga queda marcado como pagado automáticamente.
-        # Se preserva el estado previo de otros integrantes si existía.
-        prev = previous_paid.get(user_id)
+        # Quien registró la carga queda siempre pagado. El resto sigue pagado
+        # solo si lo que pagó está a $0,05 o menos de lo que le toca ahora: se
+        # compara siempre contra lo pagado, para que los centavos no se acumulen.
+        prev = previous_by_user.get(user_id)
+        reference = paid_reference(prev) if prev else None
         if user_id == loader_id:
-            paid, paid_at, paid_by_id = True, None, None
-        elif prev:
-            paid, paid_at, paid_by_id = prev
+            paid, paid_at, paid_by_id, paid_amount = True, None, None, None
+        elif reference is None:
+            paid, paid_at, paid_by_id, paid_amount = False, None, None, None
         else:
-            paid, paid_at, paid_by_id = False, None, None
+            paid = abs(amount_owed - reference) <= PAID_TOLERANCE
+            paid_at, paid_by_id, paid_amount = prev.paid_at, prev.paid_by_id, reference
 
         details.append(
             SettlementDetail(
@@ -242,8 +262,9 @@ def recalculate_settlement(settlement):
                 unassigned_km_share=share,
                 km_driven=registered_km + share,
                 percentage=_hundredths(percent_hundredths[user_id]),
-                amount_owed=_hundredths(cents[user_id]),
+                amount_owed=amount_owed,
                 paid=paid,
+                paid_amount=paid_amount,
                 paid_at=paid_at,
                 paid_by_id=paid_by_id,
             )

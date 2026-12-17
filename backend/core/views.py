@@ -447,9 +447,12 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
         detail.paid = paid
         if paid:
             from django.utils import timezone
+            # lo que pagó: contra esto se comparan los recálculos (M-10)
+            detail.paid_amount = detail.amount_owed
             detail.paid_at = timezone.now()
             detail.paid_by = request.user
         else:
+            detail.paid_amount = None
             detail.paid_at = None
             detail.paid_by = None
         detail.save()
