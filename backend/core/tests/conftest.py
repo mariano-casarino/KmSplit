@@ -27,12 +27,12 @@ def make_user(db):
 @pytest.fixture
 def family(make_user):
     """
-    Grupo con 3 integrantes con los 3 roles posibles — el mismo escenario
-    real del proyecto (Mariano=owner, Cami=admin, Meli=member).
+    Grupo con 3 integrantes con los 3 roles posibles: Mariano=owner,
+    Lucía=admin, Sofía=member. Salvo Mariano, los nombres son ficticios.
     """
     owner = make_user("Mariano", "mariano@test.com")
-    admin = make_user("Cami", "cami@test.com")
-    member = make_user("Meli", "meli@test.com")
+    admin = make_user("Lucía", "lucia@test.com")
+    member = make_user("Sofía", "sofia@test.com")
 
     group = Group.objects.create(name="Familia Test", created_by=owner)
     GroupMembership.objects.create(group=group, user=owner, role="owner")

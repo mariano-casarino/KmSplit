@@ -92,7 +92,7 @@ class TestSettlementMath:
         la liquidación sumaba $5.600 de $8.000."""
         owner, admin, member = family["owner"], family["admin"], family["member"]
 
-        # Meli maneja el auto ANTES de irse del grupo
+        # Sofía maneja el auto ANTES de irse del grupo
         _create_trip(vehicle, member, "2026-07-01", 1000, 1030)  # 30 km
 
         membership = GroupMembership.objects.get(group=family["group"], user=member)
@@ -163,7 +163,7 @@ class TestLateTripsAndEdits:
         )
         assert settlement.unassigned_km == 50
 
-        # se habían olvidado de cargar un viaje de Cami; lo cargan tarde y
+        # se habían olvidado de cargar un viaje de Lucía; lo cargan tarde y
         # cae dentro del rango de km de un settlement que ya existe
         _create_trip(vehicle, admin, "2026-07-01", 1050, 1080)  # 30 km
 
