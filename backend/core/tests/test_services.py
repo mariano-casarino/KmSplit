@@ -4,6 +4,7 @@ import pytest
 
 from core import services
 from core.models import FuelLoad, GroupMembership, Trip
+from core.tests.helpers import assert_parts_sum_total
 
 pytestmark = pytest.mark.django_db
 
@@ -86,7 +87,9 @@ class TestSettlementMath:
         assert details[member.id].unassigned_km_share == Decimal("0.00")
         assert details[admin.id].amount_owed == Decimal("0.00")
 
-    def test_deactivated_member_excluded_from_future_split(self, family, vehicle):
+    def test_member_who_left_before_the_load_pays_only_their_km(self, family, vehicle):
+        """D1 A. Antes, Sofía no aparecía en el detalle y nadie pagaba sus 30 km:
+        la liquidación sumaba $5.600 de $8.000."""
         owner, admin, member = family["owner"], family["admin"], family["member"]
 
         # Meli maneja el auto ANTES de irse del grupo
@@ -102,14 +105,17 @@ class TestSettlementMath:
             vehicle, owner, "2026-07-03", odometer_km=1100, amount=Decimal("8000.00")
         )
 
-        # el km que manejó Meli sigue contando para reducir el km sin asignar...
         assert settlement.unassigned_km == 20  # 100 - 30 - 50
 
-        # ...pero ella ya no aparece en el detalle: no cobra ni paga nada
-        user_ids_in_detail = {d.user_id for d in settlement.details.all()}
-        assert member.id not in user_ids_in_detail
-        assert owner.id in user_ids_in_detail
-        assert admin.id in user_ids_in_detail
+        # paga sus km, pero no entra en el reparto de los 20 sin registrar: esos
+        # quedan entre los que eran integrantes al momento de la carga
+        details = {d.user_id: d for d in settlement.details.all()}
+        assert details[member.id].registered_km == 30
+        assert details[member.id].unassigned_km_share == Decimal("0.00")
+        assert details[member.id].amount_owed == Decimal("2400.00")
+        assert details[owner.id].amount_owed == Decimal("4800.00")
+        assert details[admin.id].amount_owed == Decimal("800.00")
+        assert_parts_sum_total(settlement)
 
 
 class TestTripProrationAcrossBoundaries:

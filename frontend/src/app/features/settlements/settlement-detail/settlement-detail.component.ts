@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { activeMemberIds } from '../../../core/utils/members';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -53,6 +54,13 @@ export class SettlementDetailComponent implements OnInit {
   deleting = signal(false);
   deleteDialog = signal(false);
   markingPaidId = signal<number | null>(null);
+  /** Integrantes activos hoy: al resto se le aclara que ya no está. */
+  private activeMembers = signal<Set<number> | null>(null);
+
+  isFormerMember(userId: number): boolean {
+    const ids = this.activeMembers();
+    return ids !== null && !ids.has(userId);
+  }
 
   formatDate(iso: string): string {
     const d = new Date(iso);
@@ -121,6 +129,7 @@ export class SettlementDetailComponent implements OnInit {
         }
 
         this.settlement.set(settlement);
+        this.activeMembers.set(activeMemberIds(group));
         if (user) this.currentUserId.set(user.id);
 
         this.fuelLoadService.get(settlement.fuel_load).pipe(catchError(() => of(null))).subscribe({

@@ -64,12 +64,27 @@ def find_settlement_for_trip(trip):
     ).first()
 
 
+def split_all_members(settlement):
+    """Regla de reparto de los km sin registrar de esta liquidación: la que
+    tenía el auto al crearla. Las anteriores a que se guardara no la tienen y
+    usan la del auto, porque no hay forma de saber cuál regía."""
+    if settlement.split_all_members is not None:
+        return settlement.split_all_members
+    return settlement.vehicle.split_unassigned_km_all_members
+
+
 def recalculate_settlement(settlement):
     """
     Recalcula desde cero el reparto de un settlement: vuelve a sumar los km de
     cada integrante, recalcula km_sin_asignar, y regenera los SettlementDetail.
     Se usa tanto al crear un settlement nuevo como al editar/agregar un viaje
     que cae dentro de un período ya liquidado.
+
+    Los participantes quedan fijos al crear la liquidación: los integrantes
+    activos en ese momento. Que alguien entre o salga del grupo después no
+    cambia los períodos viejos. Quien maneja en el rango sin haber sido
+    integrante al momento de la carga (se había ido o entró después) paga solo
+    sus km y no entra en el reparto de los km sin registrar.
 
     Cada viaje se **prorratea** contra el rango del período: si un viaje cruza
     el límite de una liquidación (p. ej. viaje 200→400 km con cargas en 300 y
@@ -109,15 +124,23 @@ def recalculate_settlement(settlement):
     settlement.unassigned_km = unassigned_km
     settlement.save(update_fields=["unassigned_km"])
 
-    active_memberships = list(
-        GroupMembership.objects.filter(group=vehicle.group, is_active=True)
-    )
-
-    if vehicle.split_unassigned_km_all_members:
-        split_user_ids = {m.user_id for m in active_memberships}
+    previous_details = list(settlement.details.all())
+    if previous_details:
+        members = {d.user_id for d in previous_details if d.was_active_member}
     else:
-        # solo entre quienes efectivamente manejaron en este período
-        split_user_ids = set(registered_by_user.keys())
+        # liquidación recién creada: los integrantes activos al momento de la carga
+        members = set(
+            GroupMembership.objects.filter(
+                group=vehicle.group, is_active=True
+            ).values_list("user_id", flat=True)
+        )
+    participants = members | set(registered_by_user)
+
+    if split_all_members(settlement):
+        split_user_ids = set(members)
+    else:
+        # solo entre quienes manejaron en este período y eran integrantes
+        split_user_ids = members & set(registered_by_user)
 
     share_count = len(split_user_ids) or 1  # evita división por cero
     unassigned_share = Decimal(unassigned_km) / Decimal(share_count)
@@ -125,16 +148,16 @@ def recalculate_settlement(settlement):
     # Preservar estado de pago al recalcular (se regeneran los detalles)
     previous_paid = {
         d.user_id: (d.paid, d.paid_at, d.paid_by_id)
-        for d in settlement.details.all()
+        for d in previous_details
     }
 
     settlement.details.all().delete()
 
     loader_id = settlement.fuel_load.loaded_by_id
     details = []
-    for membership in active_memberships:
-        registered_km = registered_by_user.get(membership.user_id, 0)
-        share = unassigned_share if membership.user_id in split_user_ids else Decimal("0")
+    for user_id in sorted(participants):
+        registered_km = registered_by_user.get(user_id, 0)
+        share = unassigned_share if user_id in split_user_ids else Decimal("0")
         km_driven = Decimal(registered_km) + share
 
         if period_total_km > 0:
@@ -146,8 +169,8 @@ def recalculate_settlement(settlement):
 
         # Quien registró la carga queda marcado como pagado automáticamente.
         # Se preserva el estado previo de otros integrantes si existía.
-        prev = previous_paid.get(membership.user_id)
-        if membership.user_id == loader_id:
+        prev = previous_paid.get(user_id)
+        if user_id == loader_id:
             paid, paid_at, paid_by_id = True, None, None
         elif prev:
             paid, paid_at, paid_by_id = prev
@@ -157,7 +180,8 @@ def recalculate_settlement(settlement):
         details.append(
             SettlementDetail(
                 settlement=settlement,
-                user_id=membership.user_id,
+                user_id=user_id,
+                was_active_member=user_id in members,
                 registered_km=registered_km,
                 unassigned_km_share=_quantize(share),
                 km_driven=_quantize(km_driven),
@@ -239,6 +263,7 @@ def create_settlement_for_fuel_load(fuel_load: FuelLoad) -> Settlement:
         period_end_km=period_end_km,
         total_amount=fuel_load.amount,
         unassigned_km=0,  # se recalcula abajo, placeholder inicial
+        split_all_members=vehicle.split_unassigned_km_all_members,
     )
 
     # el checkpoint del vehículo avanza al km de esta carga, listo para el

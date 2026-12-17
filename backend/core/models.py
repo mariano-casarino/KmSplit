@@ -160,6 +160,17 @@ class Settlement(models.Model):
     period_end_km = models.PositiveIntegerField()
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
     unassigned_km = models.PositiveIntegerField(default=0)
+    # Regla de reparto de los km sin registrar con la que se creó: si después se
+    # cambia la del auto, los períodos viejos no se recalculan con la nueva.
+    split_all_members = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        help_text=(
+            "Copia de split_unassigned_km_all_members del auto al crear la "
+            "liquidación. Null en las anteriores a que se guardara: usan la del auto."
+        ),
+    )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pendiente")
     status_updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -241,6 +252,17 @@ class SettlementDetail(models.Model):
     )
     percentage = models.DecimalField(max_digits=5, decimal_places=2)
     amount_owed = models.DecimalField(max_digits=12, decimal_places=2)
+    # db_default: mientras dura el deploy, el código viejo sigue creando partes
+    # sin este campo y la base les pone True.
+    was_active_member = models.BooleanField(
+        default=True,
+        db_default=True,
+        help_text=(
+            "True si era integrante activo al momento de la carga. False si "
+            "manejó en el período sin serlo: paga solo sus km y no entra en el "
+            "reparto de los km sin registrar."
+        ),
+    )
     paid = models.BooleanField(default=False)
     paid_at = models.DateTimeField(null=True, blank=True)
     paid_by = models.ForeignKey(

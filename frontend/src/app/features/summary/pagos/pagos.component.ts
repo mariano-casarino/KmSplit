@@ -18,6 +18,7 @@ import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { formatKm, formatMoney } from '../../../core/utils/format-args';
+import { activeMemberIds } from '../../../core/utils/members';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
@@ -72,6 +73,13 @@ export class PagosComponent implements OnInit {
   /** Rol del usuario en el grupo del vehículo (para editar/eliminar cargas). */
   currentUserRole = signal<GroupRole | null>(null);
   markingPaidId = signal<number | null>(null);
+  /** Integrantes activos hoy: al resto se le aclara que ya no está. */
+  private activeMembers = signal<Set<number> | null>(null);
+
+  isFormerMember(userId: number): boolean {
+    const ids = this.activeMembers();
+    return ids !== null && !ids.has(userId);
+  }
   deleting = signal(false);
   deleteDialog = signal(false);
   /** Liquidación cuya carga se está por eliminar. */
@@ -108,6 +116,7 @@ export class PagosComponent implements OnInit {
           const membership = dashboard.group?.members.find((m) => m.user === user.id);
           this.currentUserRole.set(membership?.role ?? null);
         }
+        this.activeMembers.set(activeMemberIds(dashboard.group));
         const settlements = dashboard.settlements ?? [];
         const fuelLoads: FuelLoad[] = dashboard.fuel_loads ?? [];
         this.fuelLoadsById.set(new Map(fuelLoads.map((f) => [f.id, f])));

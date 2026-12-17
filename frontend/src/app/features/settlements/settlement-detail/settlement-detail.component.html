@@ -71,7 +71,12 @@
       @for (detail of sortedDetails(); track detail.id) {
         <div class="detail-row">
           <div class="detail-header">
-            <span class="detail-name">{{ detail.user_name }}</span>
+            <span class="detail-name">
+              {{ detail.user_name }}
+              @if (isFormerMember(detail.user)) {
+                <span class="former-member">(ya no está en el grupo)</span>
+              }
+            </span>
             <div class="detail-amount-row">
               <span class="detail-amount">${{ detail.amount_owed | argNumber: 'money' }}</span>
               @if (canMarkPaid() && (detail.amount_owed > 0 || detail.unassigned_km_share > 0)) {

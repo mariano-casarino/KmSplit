@@ -144,6 +144,13 @@
   color: var(--gray-900);
 }
 
+/* Quien figura en la liquidación pero hoy no está en el grupo. */
+.former-member {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--gray-500);
+}
+
 .detail-amount {
   font-weight: 800;
   font-size: 16px;

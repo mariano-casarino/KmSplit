@@ -175,11 +175,14 @@ export function estimateOpenPeriod(input: FuelEstimateInput): OpenPeriodFuelEsti
   const registeredKm = Array.from(registeredByUser.values()).reduce((sum, km) => sum + km, 0);
   const unassignedKm = Math.max(periodKm - registeredKm, 0);
 
-  // Quiénes comparten los km sin registrar: todos los activos o solo los que
-  // manejaron, con la misma regla que `recalculate_settlement` en el backend.
+  // Quiénes comparten los km sin registrar: todos los activos o solo los
+  // activos que manejaron, con la misma regla que `recalculate_settlement` en
+  // el backend. Quien ya no está en el grupo paga sus km, pero no entra en el
+  // reparto.
+  const activeIds = new Set(activeUserIds);
   const splitUserIds = splitUnassignedAllMembers
-    ? new Set(activeUserIds)
-    : new Set(registeredByUser.keys());
+    ? activeIds
+    : new Set([...registeredByUser.keys()].filter((userId) => activeIds.has(userId)));
   const shareCount = splitUserIds.size || 1;
 
   const perKmCost =
