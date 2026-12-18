@@ -19,9 +19,11 @@ export class TripService {
   /** Cache por vehículo: vehicleId -> { trips, fetchedAt }. */
   private listCache = new Map<number, { trips: Trip[]; fetchedAt: number }>();
 
-  listByVehicle(vehicleId: number): Observable<Trip[]> {
+  /** `fresh` saltea la caché: otro integrante pudo registrar un viaje desde
+   *  otro dispositivo y el km inicial por defecto tiene que verlo. */
+  listByVehicle(vehicleId: number, options: { fresh?: boolean } = {}): Observable<Trip[]> {
     const hit = this.listCache.get(vehicleId);
-    if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
+    if (!options.fresh && hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return of(hit.trips);
     }
     return this.http.get<Trip[]>(`${this.baseUrl}/`, { params: { vehicle: vehicleId } }).pipe(
@@ -33,6 +35,11 @@ export class TripService {
    *  para que "Tu último registro" y el km inicial por defecto se refresquen. */
   invalidateVehicle(vehicleId: number): void {
     this.listCache.delete(vehicleId);
+  }
+
+  /** Vacía la caché de todos los vehículos (al cambiar de sesión). */
+  clearCache(): void {
+    this.listCache.clear();
   }
 
   create(data: {
