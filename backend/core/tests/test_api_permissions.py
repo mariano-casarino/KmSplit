@@ -157,7 +157,7 @@ class TestGroupRoles:
         other_admin = make_user("Marian", "marian@test.com")
         GroupMembership.objects.create(group=family["group"], user=other_admin, role="admin")
 
-        client = auth_client(family["admin"])  # Cami
+        client = auth_client(family["admin"])  # Lucía
         response = client.patch(
             f"/api/groups/{family['group'].id}/members/{other_admin.id}/",
             {"role": "member"},

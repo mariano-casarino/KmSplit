@@ -1,14 +1,14 @@
 import pytest
 from django.core.cache import cache
-from rest_framework.test import APIClient
 
 from core import services
+from core.tests.helpers import CommittingAPIClient
 
 pytestmark = pytest.mark.django_db
 
 
 def auth_client(user):
-    client = APIClient()
+    client = CommittingAPIClient()
     client.force_authenticate(user=user)
     return client
 

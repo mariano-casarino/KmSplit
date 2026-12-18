@@ -87,8 +87,10 @@
           placeholder="Monto total"
           step="0.01"
         />
-        @if (form.controls.amount.invalid && form.controls.amount.touched) {
+        @if (form.controls.amount.touched && form.controls.amount.hasError('required')) {
           <p class="field-error">Ingresá el monto.</p>
+        } @else if (form.controls.amount.touched && form.controls.amount.hasError('min')) {
+          <p class="field-error">El monto tiene que ser mayor a cero.</p>
         }
       </div>
     </div>
@@ -104,6 +106,9 @@
           placeholder="Opcional"
           step="0.01"
         />
+        @if (form.controls.liters.touched && form.controls.liters.hasError('min')) {
+          <p class="field-error">Los litros tienen que ser mayores a cero.</p>
+        }
       </div>
     </div>
 

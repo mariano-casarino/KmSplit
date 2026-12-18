@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
 from .models import (
+    FUEL_AMOUNT_MIN_MESSAGE,
+    FUEL_LITERS_MIN_MESSAGE,
     FuelLoad,
     Group,
     GroupMembership,
@@ -10,6 +12,7 @@ from .models import (
     Trip,
     Vehicle,
 )
+from .services import used_equal_split
 from .validators import validate_image_data_uri
 
 
@@ -87,20 +90,38 @@ class JoinGroupSerializer(serializers.Serializer):
 
     def validate_invite_code(self, value):
         try:
-            self.group = Group.objects.get(invite_code=value)
+            # a un grupo archivado (M-13) no se une nadie
+            self.group = Group.objects.get(invite_code=value, archived_at__isnull=True)
         except Group.DoesNotExist:
             raise serializers.ValidationError("Código de invitación inválido")
         return value
 
 
 class VehicleSerializer(serializers.ModelSerializer):
+    # El km actual es el inicio del próximo período: con liquidaciones ya no se
+    # edita a mano (cobraría dos veces los mismos km o dejaría km sin repartir).
+    current_km_editable = serializers.SerializerMethodField()
+
     class Meta:
         model = Vehicle
         fields = [
             "id", "group", "name", "fuel_type", "photo_url",
-            "current_km", "split_unassigned_km_all_members", "created_at",
+            "current_km", "current_km_editable", "split_unassigned_km_all_members", "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+
+    def get_current_km_editable(self, obj):
+        return not obj.settlements.exists()
+
+    def validate_current_km(self, value):
+        """Mandar el mismo valor se acepta: el front lo manda siempre al guardar."""
+        vehicle = self.instance
+        if vehicle is not None and value != vehicle.current_km and vehicle.settlements.exists():
+            raise serializers.ValidationError(
+                "Los km se actualizan solos con cada carga. "
+                "Si el km de la última carga quedó mal, editá esa carga."
+            )
+        return value
 
     def get_fields(self):
         # Solo se crean vehículos en grupos propios (un id ajeno responde igual
@@ -158,6 +179,11 @@ class FuelLoadSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
         model = FuelLoad
         fields = ["id", "vehicle", "loaded_by", "load_date", "odometer_km", "amount", "liters", "created_at"]
         read_only_fields = ["id", "loaded_by", "created_at"]
+        # DRF toma el mínimo de los validadores del modelo pero no su mensaje
+        extra_kwargs = {
+            "amount": {"error_messages": {"min_value": FUEL_AMOUNT_MIN_MESSAGE}},
+            "liters": {"error_messages": {"min_value": FUEL_LITERS_MIN_MESSAGE}},
+        }
 
     def validate_odometer_km(self, value):
         """El odómetro de una carga nunca puede ir en retroceso.
@@ -225,7 +251,7 @@ class SettlementDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id", "user", "user_name", "registered_km",
             "unassigned_km_share", "km_driven", "percentage", "amount_owed",
-            "paid", "paid_at", "paid_by", "paid_by_name",
+            "paid", "paid_amount", "paid_at", "paid_by", "paid_by_name",
         ]
 
 
@@ -234,6 +260,7 @@ class SettlementSerializer(serializers.ModelSerializer):
     load_date = serializers.DateField(source="fuel_load.load_date", read_only=True)
     loaded_by = serializers.IntegerField(source="fuel_load.loaded_by_id", read_only=True)
     loaded_by_name = serializers.CharField(source="fuel_load.loaded_by.name", read_only=True)
+    equal_split = serializers.SerializerMethodField()
 
     class Meta:
         model = Settlement
@@ -241,5 +268,11 @@ class SettlementSerializer(serializers.ModelSerializer):
             "id", "vehicle", "fuel_load", "period_start_km", "period_end_km",
             "total_amount", "unassigned_km", "status", "status_updated_by",
             "created_at", "load_date", "loaded_by", "loaded_by_name", "details",
+            "equal_split",
         ]
         read_only_fields = fields
+
+    def get_equal_split(self, obj):
+        """True si no manejó ningún integrante y los km sin registrar se
+        repartieron en partes iguales (M-09)."""
+        return used_equal_split(obj, list(obj.details.all()))

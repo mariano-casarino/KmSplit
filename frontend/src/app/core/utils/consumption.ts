@@ -14,7 +14,7 @@
  *    el promedio histórico para saber "cuánto va a gastar").
  *  - Km en común: los km del período que nadie registró, repartidos igual que
  *    en la liquidación real (a todos los activos o solo a los que manejaron,
- *    según `split_unassigned_km_all_members`).
+ *    según `split_unassigned_km_all_members`; si no manejó ninguno, a todos).
  *
  * Si ninguna carga tiene litros cargados, se cae a $/km histórico, así la
  * estimación sigue funcionando aunque falte ese dato.
@@ -175,11 +175,16 @@ export function estimateOpenPeriod(input: FuelEstimateInput): OpenPeriodFuelEsti
   const registeredKm = Array.from(registeredByUser.values()).reduce((sum, km) => sum + km, 0);
   const unassignedKm = Math.max(periodKm - registeredKm, 0);
 
-  // Quiénes comparten los km sin registrar: todos los activos o solo los que
-  // manejaron, con la misma regla que `recalculate_settlement` en el backend.
-  const splitUserIds = splitUnassignedAllMembers
-    ? new Set(activeUserIds)
-    : new Set(registeredByUser.keys());
+  // Quiénes comparten los km sin registrar: todos los activos o solo los
+  // activos que manejaron, con la misma regla que `recalculate_settlement` en
+  // el backend. Quien ya no está en el grupo paga sus km, pero no entra en el
+  // reparto.
+  // Si no manejó ningún integrante, van en partes iguales entre todos (M-09).
+  const activeIds = new Set(activeUserIds);
+  let splitUserIds = splitUnassignedAllMembers
+    ? activeIds
+    : new Set([...registeredByUser.keys()].filter((userId) => activeIds.has(userId)));
+  if (splitUserIds.size === 0) splitUserIds = activeIds;
   const shareCount = splitUserIds.size || 1;
 
   const perKmCost =

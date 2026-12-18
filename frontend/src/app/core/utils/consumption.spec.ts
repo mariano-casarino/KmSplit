@@ -88,6 +88,45 @@ describe('estimateOpenPeriod', () => {
     ]);
   });
 
+  it('quien ya no está en el grupo no entra en el reparto de los km en común', () => {
+    // Igual que la liquidación (M-05): el 3 manejó antes de irse, paga sus km
+    // y los 5 km sin registrar quedan solo para el 1, que sí manejó.
+    const estimate = estimateOpenPeriod({
+      ...BASE,
+      ...historic(),
+      trips: [
+        { userId: 3, startKm: 1000, endKm: 1030 },
+        { userId: 1, startKm: 1030, endKm: 1090 },
+        { userId: 1, startKm: 1095, endKm: 1100 },
+      ],
+    });
+
+    expect(estimate.unassignedKm).toBe(5);
+    expect(estimate.members).toEqual([
+      { userId: 1, km: 65, sharedKm: 5, estimatedCost: 7_000 },
+      { userId: 2, km: 0, sharedKm: 0, estimatedCost: 0 },
+    ]);
+  });
+
+  it('si no manejó ningún integrante, los km en común van en partes iguales', () => {
+    // M-09: con "solo quienes manejaron" y sin integrantes que hayan manejado,
+    // la liquidación reparte los km sin registrar entre todos.
+    const estimate = estimateOpenPeriod({
+      ...BASE,
+      ...historic(),
+      trips: [
+        { userId: 3, startKm: 1000, endKm: 1030 },
+        { userId: 3, startKm: 1070, endKm: 1100 },
+      ],
+    });
+
+    expect(estimate.unassignedKm).toBe(40);
+    expect(estimate.members).toEqual([
+      { userId: 1, km: 0, sharedKm: 20, estimatedCost: 2_000 },
+      { userId: 2, km: 0, sharedKm: 20, estimatedCost: 2_000 },
+    ]);
+  });
+
   it('usa el precio de la última carga con litros para estimar el gasto de hoy', () => {
     const estimate = estimateOpenPeriod({
       ...BASE,

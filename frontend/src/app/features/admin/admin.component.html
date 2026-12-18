@@ -48,20 +48,31 @@
         </div>
 
         <div class="field-group">
-          <label class="settings-label" for="vehicle-km">Km actuales (odómetro)</label>
-          <input
-            id="vehicle-km"
-            class="field"
-            formControlName="current_km"
-            type="number"
-            min="0"
-            step="1"
-            [placeholder]="vehicle()!.current_km"
-          />
-          <p class="muted settings-hint">
-            Es el km de la última carga/liquidación, o el que pusiste al crear el
-            vehículo. Se toma como base para la próxima.
-          </p>
+          @if (kmEditable()) {
+            <label class="settings-label" for="vehicle-km">Km actuales (odómetro)</label>
+            <input
+              id="vehicle-km"
+              class="field"
+              formControlName="current_km"
+              type="number"
+              min="0"
+              step="1"
+              [placeholder]="vehicle()!.current_km"
+            />
+            <p class="muted settings-hint">
+              Es el km de la última carga/liquidación, o el que pusiste al crear el
+              vehículo. Se toma como base para la próxima.
+            </p>
+          } @else {
+            <div class="view-row">
+              <span class="settings-label">Km actuales (odómetro)</span>
+              <span class="view-value">{{ vehicle()!.current_km }} km</span>
+            </div>
+            <p class="muted settings-hint">
+              Los km se actualizan solos con cada carga. Si el km de la última carga quedó mal,
+              editá esa carga.
+            </p>
+          }
         </div>
 
         <button
@@ -78,6 +89,9 @@
         </button>
         @if (vehicleSaved()) {
           <p class="saved-hint">✓ Cambios guardados</p>
+        }
+        @if (vehicleSaveError()) {
+          <p class="field-error">{{ vehicleSaveError() }}</p>
         }
       </form>
     } @else {
@@ -145,6 +159,19 @@
         {{ group()!.invite_code }}
         <span class="copy-hint">{{ codeCopied() ? '✓ Copiado' : '📋 Copiar' }}</span>
       </button>
+      @if (canManage) {
+        <button
+          class="btn btn-secondary new-code-btn"
+          type="button"
+          [disabled]="regeneratingCode()"
+          (click)="requestRegenerateCode()"
+        >
+          {{ regeneratingCode() ? 'Generando...' : 'Generar nuevo código' }}
+        </button>
+      }
+      @if (codeError()) {
+        <p class="field-error">{{ codeError() }}</p>
+      }
     </div>
 
     <div class="section-title">Integrantes</div>
@@ -207,12 +234,24 @@
   <app-confirm-dialog
     title="Eliminar integrante"
     [message]="memberRemoveMessage(member)"
-    warning="Esta acción no se puede deshacer."
+    warning="Esta acción no se puede deshacer. El código de invitación va a cambiar, así no puede volver a entrar con el actual."
     confirmLabel="Sí, eliminar"
     cancelLabel="Cancelar"
     variant="danger"
     (confirmed)="confirmRemoveMember()"
     (cancelled)="cancelRemoveMember()"
+  />
+}
+
+@if (regenerateDialog()) {
+  <app-confirm-dialog
+    title="Generar nuevo código"
+    message="El código actual va a dejar de funcionar. Para sumar a alguien vas a tener que compartir el nuevo."
+    confirmLabel="Sí, generar"
+    cancelLabel="Cancelar"
+    variant="confirm"
+    (confirmed)="confirmRegenerateCode()"
+    (cancelled)="cancelRegenerateCode()"
   />
 }
 

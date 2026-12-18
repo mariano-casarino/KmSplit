@@ -4,11 +4,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { FuelLoad } from '../../../core/models/fuel-load.model';
-import { Settlement } from '../../../core/models/settlement.model';
+import { Settlement, SettlementDetail } from '../../../core/models/settlement.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { activeMemberIds } from '../../../core/utils/members';
+import { canTogglePaid, paymentNote, pendingAmount } from '../../../core/utils/payments';
+import { equalSplitNote } from '../../../core/utils/settlement-note';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -53,6 +56,22 @@ export class SettlementDetailComponent implements OnInit {
   deleting = signal(false);
   deleteDialog = signal(false);
   markingPaidId = signal<number | null>(null);
+  /** Integrantes activos hoy: al resto se le aclara que ya no está. */
+  private activeMembers = signal<Set<number> | null>(null);
+
+  /** "Pagó $X · faltan $Y" o "… hay que devolverle $Y", si corresponde. */
+  paymentNote(detail: SettlementDetail): string | null {
+    return paymentNote(detail);
+  }
+
+  canTogglePaid(detail: SettlementDetail): boolean {
+    return canTogglePaid(detail);
+  }
+
+  isFormerMember(userId: number): boolean {
+    const ids = this.activeMembers();
+    return ids !== null && !ids.has(userId);
+  }
 
   formatDate(iso: string): string {
     const d = new Date(iso);
@@ -86,6 +105,11 @@ export class SettlementDetailComponent implements OnInit {
     return km / liters;
   });
 
+  splitNote = computed(() => {
+    const s = this.settlement();
+    return s ? equalSplitNote(s) : null;
+  });
+
   sortedDetails = computed(() => {
     const s = this.settlement();
     if (!s) return [];
@@ -96,7 +120,7 @@ export class SettlementDetailComponent implements OnInit {
     const s = this.settlement();
     if (!s) return [];
     return [...s.details]
-      .filter((d) => Number(d.amount_owed) > 0 && !d.paid)
+      .filter((d) => pendingAmount(d) !== 0)
       .sort((a, b) => Number(b.amount_owed) - Number(a.amount_owed))
       .map((d) => d.user_name);
   });
@@ -121,6 +145,7 @@ export class SettlementDetailComponent implements OnInit {
         }
 
         this.settlement.set(settlement);
+        this.activeMembers.set(activeMemberIds(group));
         if (user) this.currentUserId.set(user.id);
 
         this.fuelLoadService.get(settlement.fuel_load).pipe(catchError(() => of(null))).subscribe({
@@ -176,7 +201,7 @@ export class SettlementDetailComponent implements OnInit {
     const current = this.settlement();
     if (!current || !this.canMarkPaid()) return;
     const detail = current.details.find((d) => d.id === detailId);
-    if (detail && Number(detail.amount_owed) <= 0) return;
+    if (detail && !canTogglePaid(detail)) return;
     this.markingPaidId.set(detailId);
     this.settlementService.markDetailPaid(current.id, detailId, paid).subscribe({
       next: (updated) => {

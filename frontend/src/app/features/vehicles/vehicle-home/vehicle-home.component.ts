@@ -9,6 +9,7 @@ import { Vehicle } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { GroupService } from '../../../core/services/group.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { pendingAmount } from '../../../core/utils/payments';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
 import { ArgNumberPipe } from '../../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../../shared/back-button/back-button.component';
@@ -53,14 +54,15 @@ export class VehicleHomeComponent implements OnInit {
   currentUserId = signal(0);
   myRole = signal<GroupRole | null>(null);
 
-  /** Saldo a pagar del usuario: suma de amount_owed no tildado en liquidaciones. */
+  /** Saldo a pagar del usuario: lo que le falta pagar en cada liquidación. Si
+   *  ya pagó una parte, suma solo la diferencia (igual que en Pagos). */
   saldoAPagar = computed(() => {
     const uid = this.currentUserId();
     if (!uid) return 0;
     let total = 0;
     for (const s of this.settlements()) {
       const detail = s.details?.find((d) => d.user === uid);
-      if (detail && !detail.paid) total += Number(detail.amount_owed) || 0;
+      if (detail) total += Math.max(pendingAmount(detail), 0);
     }
     return total;
   });

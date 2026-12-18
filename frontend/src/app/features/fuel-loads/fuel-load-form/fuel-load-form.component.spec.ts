@@ -119,3 +119,186 @@ describe('FuelLoadFormComponent (edición de fecha)', () => {
     drain();
   });
 });
+
+describe('FuelLoadFormComponent (monto y litros)', () => {
+  let http: HttpTestingController;
+  const params = { edit: '5', liquidacion: '9', from: 'historial' };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [FuelLoadFormComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: paramMap({ id: '3' }), queryParamMap: paramMap(params) },
+            queryParamMap: { subscribe: (fn: (p: unknown) => void) => fn(paramMap(params)) },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function drain(): void {
+    for (const req of http.match(() => true)) {
+      req.flush(req.request.url.includes('unread_count') ? { count: 0 } : []);
+    }
+  }
+
+  /** Abre la carga 5 para editar, con $5.000 y 40 litros. */
+  function openLoad() {
+    const fixture = TestBed.createComponent(FuelLoadFormComponent);
+    fixture.detectChanges();
+    http
+      .expectOne((r) => r.method === 'GET' && r.url.endsWith('/fuel-loads/5/'))
+      .flush({
+        id: 5,
+        vehicle: 3,
+        loaded_by: 1,
+        load_date: '2026-07-02',
+        odometer_km: 1100,
+        amount: '5000.00',
+        liters: '40.00',
+        created_at: '2026-07-02T10:00:00Z',
+      });
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function text(fixture: ReturnType<typeof openLoad>): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('un monto en cero no se manda y dice por qué', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.form.controls.amount.setValue(0);
+    fixture.componentInstance.submit();
+    fixture.detectChanges();
+
+    http.expectNone((r) => r.method === 'PATCH');
+    expect(text(fixture)).toContain('El monto tiene que ser mayor a cero.');
+    expect(text(fixture)).not.toContain('Ingresá el monto.');
+    drain();
+  });
+
+  it('un monto negativo tampoco se manda', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.form.controls.amount.setValue(-5000);
+    fixture.componentInstance.submit();
+    fixture.detectChanges();
+
+    http.expectNone((r) => r.method === 'PATCH');
+    expect(text(fixture)).toContain('El monto tiene que ser mayor a cero.');
+    drain();
+  });
+
+  it('litros en cero no se mandan; vacíos sí, porque son opcionales', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.form.controls.liters.setValue(0);
+    fixture.componentInstance.submit();
+    fixture.detectChanges();
+
+    http.expectNone((r) => r.method === 'PATCH');
+    expect(text(fixture)).toContain('Los litros tienen que ser mayores a cero.');
+    expect(fixture.componentInstance.errorMessage()).toContain('los litros');
+
+    fixture.componentInstance.form.controls.liters.setValue(null);
+    fixture.componentInstance.submit();
+
+    const patch = http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'));
+    expect(patch.request.body.liters).toBeNull();
+    patch.flush({ id: 5 });
+    drain();
+  });
+
+  it('el mínimo exacto ($0,01 y 0,01 l) se manda', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.form.controls.amount.setValue(0.01);
+    fixture.componentInstance.form.controls.liters.setValue(0.01);
+    fixture.componentInstance.submit();
+
+    const patch = http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'));
+    expect(patch.request.body.amount).toBe(0.01);
+    expect(patch.request.body.liters).toBe(0.01);
+    patch.flush({ id: 5 });
+    drain();
+  });
+
+  it('muestra el error de monto o de litros que manda el back', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush(
+        { liters: ['Los litros tienen que ser mayores a cero.'] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorMessage()).toBe('Los litros tienen que ser mayores a cero.');
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush(
+        { amount: ['El monto tiene que ser mayor a cero.'] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorMessage()).toBe('El monto tiene que ser mayor a cero.');
+    drain();
+  });
+
+  it('un 409 muestra el mensaje del back; el error del odómetro va primero', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush(
+        { detail: 'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(text(fixture)).toContain(
+      'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
+    );
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush(
+        { odometer_km: ['Se registró otra carga al mismo tiempo. Actualizá la pantalla y probá de nuevo.'] },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'Se registró otra carga al mismo tiempo. Actualizá la pantalla y probá de nuevo.',
+    );
+    drain();
+  });
+
+  it('un 403 sigue mostrando el texto de siempre, no el detail', () => {
+    const fixture = openLoad();
+
+    fixture.componentInstance.submit();
+    http
+      .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
+      .flush({ detail: 'No tiene permiso para realizar esta acción.' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorMessage()).toBe('No pudimos guardar la carga. Revisá los datos.');
+    drain();
+  });
+});

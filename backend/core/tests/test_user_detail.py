@@ -36,7 +36,7 @@ class TestSinGrupoEnComun:
         response = auth_client(outsider).get(user_url(family["member"].id))
 
         assert response.status_code == 404
-        assert "meli@test.com" not in str(response.data)
+        assert "sofia@test.com" not in str(response.data)
 
     def test_ajeno_responde_igual_que_inexistente(self, family, outsider):
         client = auth_client(outsider)
@@ -80,7 +80,7 @@ class TestConGrupoEnComun:
         response = auth_client(family["owner"]).get(user_url(family["member"].id))
 
         assert response.status_code == 200
-        assert response.data["name"] == "Meli"
+        assert response.data["name"] == "Sofía"
 
     def test_cada_uno_se_ve_a_si_mismo(self, make_user):
         solo = make_user("Solo", "solo@test.com")
