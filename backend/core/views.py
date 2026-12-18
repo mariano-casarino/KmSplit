@@ -385,8 +385,10 @@ class TripViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
+        # los períodos que tocaba antes de editarlo también se recalculan
+        previous_range = (serializer.instance.start_km, serializer.instance.end_km)
         trip = serializer.save(edited_by=self.request.user)
-        services.assign_and_recalculate_trip(trip)
+        services.assign_and_recalculate_trip(trip, previous_range)
         services.invalidate_vehicle_dashboard(trip.vehicle_id)
 
     def perform_destroy(self, instance):

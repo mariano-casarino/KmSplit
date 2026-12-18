@@ -389,7 +389,7 @@ def create_settlement_for_fuel_load(fuel_load: FuelLoad) -> Settlement:
     return settlement
 
 
-def assign_and_recalculate_trip(trip: Trip) -> Trip:
+def assign_and_recalculate_trip(trip: Trip, previous_range=None) -> Trip:
     """
     Se llama después de crear o editar un Trip. Si el viaje encaja dentro de
     un settlement ya existente, lo asigna y dispara el recálculo de ese
@@ -403,6 +403,11 @@ def assign_and_recalculate_trip(trip: Trip) -> Trip:
     SOLAPAR su rango y debe recalcularse (recalculate_settlement prorratea por
     solapamiento/clip). Por eso se recalculan TODOS los settlements del vehículo
     que solapan el rango del viaje, más el que apuntaba el FK antes de editar.
+
+    Al editar, `previous_range` es el (inicio, fin) de antes: los períodos que
+    tocaba también se recalculan. El FK no alcanza, porque un viaje cargado
+    antes de la carga que cerró su período, o que cruza un límite, no apunta a
+    ninguno: sin esto, el período que dejaba seguía cobrando esos km.
     """
     old_settlement = trip.settlement
     new_settlement = find_settlement_for_trip(trip)
@@ -420,14 +425,18 @@ def assign_and_recalculate_trip(trip: Trip) -> Trip:
     if new_settlement:
         affected.add(new_settlement.id)
 
-    affected.update(
-        s.id
-        for s in Settlement.objects.filter(
-            vehicle=trip.vehicle,
-            period_start_km__lt=trip.end_km,
-            period_end_km__gt=trip.start_km,
+    ranges = [(trip.start_km, trip.end_km)]
+    if previous_range is not None:
+        ranges.append(previous_range)
+    for start_km, end_km in ranges:
+        affected.update(
+            s.id
+            for s in Settlement.objects.filter(
+                vehicle=trip.vehicle,
+                period_start_km__lt=end_km,
+                period_end_km__gt=start_km,
+            )
         )
-    )
 
     for settlement_id in affected:
         recalculate_settlement(Settlement.objects.get(pk=settlement_id))
