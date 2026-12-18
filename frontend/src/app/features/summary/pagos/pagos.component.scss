@@ -270,6 +270,19 @@
   color: var(--gray-900);
 }
 
+/* Aclaración del reparto en partes iguales cuando no manejó ningún integrante. */
+.split-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+/* Quien figura en la liquidación pero hoy no está en el grupo. */
+.former-member {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--gray-500);
+}
+
 .detail-amount {
   font-weight: 800;
   font-size: 16px;
@@ -279,6 +292,14 @@
 .detail-breakdown {
   font-size: 12.5px;
   line-height: 1.5;
+}
+
+/* Pagó otro monto: cuánto falta o cuánto hay que devolverle. */
+.payment-note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gray-700);
 }
 
 .card-actions {

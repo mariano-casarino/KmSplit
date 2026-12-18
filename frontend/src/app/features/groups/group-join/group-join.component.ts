@@ -68,9 +68,14 @@ export class GroupJoinComponent {
         this.loading.set(false);
         this.router.navigate(['/vehiculos']);
       },
-      error: () => {
+      error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set('Código inválido. Revisalo con quien te lo compartió.');
+        // 429: se pasó del límite de intentos por hora (W-04)
+        this.errorMessage.set(
+          err.status === 429
+            ? (err.error?.detail ?? 'Demasiados intentos. Probá de nuevo en un rato.')
+            : 'Código inválido. Revisalo con quien te lo compartió.',
+        );
       },
     });
   }

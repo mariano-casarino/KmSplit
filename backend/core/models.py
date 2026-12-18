@@ -1,7 +1,32 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields.ranges import IntegerRangeField, RangeBoundary, RangeOperators
+from django.core.validators import MinValueValidator
 from django.db import models
+
+
+def km_range(start_field, end_field):
+    """Tramo de km semiabierto [inicio, fin): uno puede empezar justo donde
+    termina otro (viajes o períodos consecutivos) sin contar como superpuesto."""
+    return models.Func(
+        models.F(start_field), models.F(end_field), RangeBoundary(),
+        function="int4range", output_field=IntegerRangeField(),
+    )
+
+
+def no_km_overlap(name, start_field, end_field):
+    """Red de seguridad de M-07: la base rechaza dos tramos superpuestos del
+    mismo vehículo aunque la validación no se entere (requests concurrentes)."""
+    return ExclusionConstraint(
+        name=name,
+        expressions=[
+            ("vehicle", RangeOperators.EQUAL),
+            (km_range(start_field, end_field), RangeOperators.OVERLAPS),
+        ],
+    )
 
 
 def generate_invite_code():
@@ -25,6 +50,9 @@ class Group(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="groups_created"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # M-13: salió el último integrante y el grupo tenía historial. Se conserva
+    # -> todo, pero no aparece en ningún listado y nadie se puede unir.
+    archived_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -106,6 +134,10 @@ class Vehicle(models.Model):
         return self.name
 
 
+FUEL_AMOUNT_MIN_MESSAGE = "El monto tiene que ser mayor a cero."
+FUEL_LITERS_MIN_MESSAGE = "Los litros tienen que ser mayores a cero."
+
+
 class FuelLoad(models.Model):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="fuel_loads")
     loaded_by = models.ForeignKey(
@@ -113,8 +145,16 @@ class FuelLoad(models.Model):
     )
     load_date = models.DateField()
     odometer_km = models.PositiveIntegerField()
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    liters = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    # Un monto en cero o negativo arma una liquidación en la que todos "deben"
+    # plata negativa; litros en cero rompen la estimación del período.
+    amount = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"), message=FUEL_AMOUNT_MIN_MESSAGE)],
+    )
+    liters = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.01"), message=FUEL_LITERS_MIN_MESSAGE)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -146,6 +186,17 @@ class Settlement(models.Model):
     period_end_km = models.PositiveIntegerField()
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
     unassigned_km = models.PositiveIntegerField(default=0)
+    # Regla de reparto de los km sin registrar con la que se creó: si después se
+    # cambia la del auto, los períodos viejos no se recalculan con la nueva.
+    split_all_members = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        help_text=(
+            "Copia de split_unassigned_km_all_members del auto al crear la "
+            "liquidación. Null en las anteriores a que se guardara: usan la del auto."
+        ),
+    )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pendiente")
     status_updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -163,6 +214,7 @@ class Settlement(models.Model):
                 name="settlement_vehicle_km_idx",
             )
         ]
+        constraints = [no_km_overlap("settlement_km_no_overlap", "period_start_km", "period_end_km")]
 
     def __str__(self):
         return f"Liquidación {self.vehicle.name} ({self.period_start_km}-{self.period_end_km} km)"
@@ -200,6 +252,7 @@ class Trip(models.Model):
             models.Index(fields=["vehicle", "trip_date"]),
             models.Index(fields=["vehicle", "start_km", "end_km"]),
         ]
+        constraints = [no_km_overlap("trip_km_no_overlap", "start_km", "end_km")]
 
     def save(self, *args, **kwargs):
         self.km_traveled = self.end_km - self.start_km
@@ -227,9 +280,44 @@ class SettlementDetail(models.Model):
     )
     percentage = models.DecimalField(max_digits=5, decimal_places=2)
     amount_owed = models.DecimalField(max_digits=12, decimal_places=2)
+    # db_default: mientras dura el deploy, el código viejo sigue creando partes
+    # sin este campo y la base les pone True.
+    was_active_member = models.BooleanField(
+        default=True,
+        db_default=True,
+        help_text=(
+            "True si era integrante activo al momento de la carga. False si "
+            "manejó en el período sin serlo: paga solo sus km y no entra en el "
+            "reparto de los km sin registrar."
+        ),
+    )
     paid = models.BooleanField(default=False)
+    # Cuánto pagó al marcarse como pagada. Al recalcular, el monto nuevo se
+    # compara contra esto: si la diferencia pasa la tolerancia, vuelve a "sin
+    # pagar" y se muestra cuánto falta o cuánto hay que devolverle.
+    paid_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text=(
+            "Monto pagado. Null si no pagó nada o si se marcó como pagada antes "
+            "de que se guardara: en ese caso se toma lo que debía en el primer recálculo."
+        ),
+    )
     paid_at = models.DateTimeField(null=True, blank=True)
     paid_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    # Lo pagado antes de que el que cargó la tildara: destildar lo restaura.
+    # Vacío si antes no había nada pagado.
+    prev_paid_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    prev_paid_at = models.DateTimeField(null=True, blank=True)
+    prev_paid_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
         blank=True,

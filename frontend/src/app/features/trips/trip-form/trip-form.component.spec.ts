@@ -190,4 +190,53 @@ describe('TripFormComponent (confirmación del cambio)', () => {
     expect(vm.deleteDialog()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/vehiculo', 3, 'historial']);
   });
+
+  /** Abre un viaje nuevo, lo manda y responde con `status` y `body`. */
+  function submitNewTripAndFail(status: number, body: object) {
+    params = {};
+    const fixture = TestBed.createComponent(TripFormComponent);
+    fixture.detectChanges();
+    loadContext();
+    fixture.detectChanges();
+
+    const vm = fixture.componentInstance;
+    vm.form.controls.start_km.setValue(1000);
+    vm.form.controls.end_km.setValue('100');
+    vm.submit();
+    http
+      .expectOne((r) => r.method === 'POST' && r.url.endsWith('/trips/'))
+      .flush(body, { status, statusText: 'Error' });
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('un 409 muestra el mensaje del back', () => {
+    const fixture = submitNewTripAndFail(409, {
+      detail: 'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
+    });
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
+    );
+  });
+
+  it('un 409 por km superpuestos muestra ese mensaje', () => {
+    const fixture = submitNewTripAndFail(409, {
+      non_field_errors: [
+        'Los km se superponen con otro viaje de este vehículo. Actualizá el historial y probá de nuevo.',
+      ],
+    });
+
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'Los km se superponen con otro viaje de este vehículo. Actualizá el historial y probá de nuevo.',
+    );
+  });
+
+  it('un 403 sigue mostrando el texto de siempre, no el detail', () => {
+    const fixture = submitNewTripAndFail(403, { detail: 'No tiene permiso para realizar esta acción.' });
+
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'No pudimos guardar el viaje. Revisá los datos. Si el error persiste, puede ser que no tengas permiso para editar este viaje.',
+    );
+  });
 });

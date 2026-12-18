@@ -1,13 +1,13 @@
 import pytest
-from rest_framework.test import APIClient
 
 from core.models import FuelLoad, Notification, Trip
+from core.tests.helpers import CommittingAPIClient
 
 pytestmark = pytest.mark.django_db
 
 
 def auth_client(user):
-    client = APIClient()
+    client = CommittingAPIClient()
     client.force_authenticate(user=user)
     return client
 

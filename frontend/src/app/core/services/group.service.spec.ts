@@ -51,6 +51,19 @@ describe('GroupService (cache en memoria)', () => {
     expect(http.match(`${listUrl}7/`)).toEqual([]);
   });
 
+  it('regenerateInviteCode() pide un código nuevo y limpia los caches (W-04)', () => {
+    service.get(7).subscribe();
+    http.expectOne(`${listUrl}7/`).flush(group);
+
+    service.regenerateInviteCode(7).subscribe((g) => expect(g.invite_code).toBe('NUEVO123'));
+    const req = http.expectOne(`${listUrl}7/invite-code/`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ ...group, invite_code: 'NUEVO123' });
+
+    service.get(7).subscribe();
+    http.expectOne(`${listUrl}7/`).flush({ ...group, invite_code: 'NUEVO123' });
+  });
+
   it('create() limpia la lista para que el grupo nuevo aparezca', () => {
     service.list().subscribe();
     http.expectOne(listUrl).flush([group]);

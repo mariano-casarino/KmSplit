@@ -164,6 +164,11 @@ ALLOWED_HOSTS = config('ALLOWED_HOSTS').split(',')
 VERCEL_HOST = 'kmsplit.vercel.app'
 if VERCEL_HOST not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(VERCEL_HOST)
+# El healthcheck de Railway (Healthcheck Path) llega con este host. Se agrega
+# solo ese, no un comodín de railway.app.
+RAILWAY_HEALTHCHECK_HOST = 'healthcheck.railway.app'
+if RAILWAY_HEALTHCHECK_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RAILWAY_HEALTHCHECK_HOST)
 COOKIE_SECURE = config('COOKIE_SECURE', default=(ENVIRONMENT == 'production'), cast=bool)
 CORS_ALLOW_CREDENTIALS = True
 # En producción Vercel proxyea /api al mismo origen (kmsplit.vercel.app), así
@@ -182,6 +187,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    # IntegrityError -> 409 con mensaje claro, nunca 500 (M-07)
+    "EXCEPTION_HANDLER": "core.exceptions.api_exception_handler",
     # Sin throttle global: cada request pagaba 2 operaciones a Redis (anon +
     # user). Solo se throttlea login/register (rate limit anti-brute-force),
     # que se declaran como ScopedRateThrottle en esas vistas.
@@ -191,6 +198,8 @@ REST_FRAMEWORK = {
         # verify + confirm del reset, por IP. El límite fuerte es por email
         # (PASSWORD_RESET_MAX_ATTEMPTS); esto frena probar muchos emails.
         "password_reset_check": "30/hour",
+        # unirse a un grupo por código, por usuario (W-04)
+        "group_join": "10/hour",
     },
 }
 
@@ -287,6 +296,12 @@ CSP_SCRIPT_SRC = ("'self'",)
 CSP_STYLE_SRC = ("'self'", "'unsafe-inline'")  # la API navegable de DRF usa algo de CSS inline
 CSP_IMG_SRC = ("'self'", "data:")
 CSP_FONT_SRC = ("'self'",)
+
+# Railway no documenta si el healthcheck entra por HTTP o HTTPS, y solo un 2xx
+# cuenta como sano: con la redirección, un 301 haría fallar el deploy. Solo
+# /api/health/ queda afuera (dice si la base y redis responden, nada más).
+# Sin SECURE_SSL_REDIRECT no tiene efecto.
+SECURE_REDIRECT_EXEMPT = [r'^api/health/$']
 
 if ENVIRONMENT == 'production':
     SECURE_SSL_REDIRECT = True

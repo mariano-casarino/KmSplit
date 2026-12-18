@@ -4,6 +4,7 @@ import pytest
 
 from core import services
 from core.models import FuelLoad, GroupMembership, Trip
+from core.tests.helpers import assert_parts_sum_total
 
 pytestmark = pytest.mark.django_db
 
@@ -61,9 +62,12 @@ class TestSettlementMath:
         assert settlement.unassigned_km == 10
         details = {d.user_id: d for d in settlement.details.all()}
 
-        # los 10 km sin asignar se reparten entre los 3, aunque 2 no manejaron nada
-        for user in (owner, admin, member):
-            assert details[user.id].unassigned_km_share == Decimal("3.33")
+        # los 10 km sin asignar se reparten entre los 3, aunque 2 no manejaron
+        # nada; el centésimo que sobra va al que cargó (M-08)
+        assert details[owner.id].unassigned_km_share == Decimal("3.34")
+        assert details[admin.id].unassigned_km_share == Decimal("3.33")
+        assert details[member.id].unassigned_km_share == Decimal("3.33")
+        assert_parts_sum_total(settlement)
 
         assert details[member.id].registered_km == 0
         assert details[member.id].km_driven == Decimal("3.33")  # "derecho de piso"
@@ -86,10 +90,12 @@ class TestSettlementMath:
         assert details[member.id].unassigned_km_share == Decimal("0.00")
         assert details[admin.id].amount_owed == Decimal("0.00")
 
-    def test_deactivated_member_excluded_from_future_split(self, family, vehicle):
+    def test_member_who_left_before_the_load_pays_only_their_km(self, family, vehicle):
+        """D1 A. Antes, Sofía no aparecía en el detalle y nadie pagaba sus 30 km:
+        la liquidación sumaba $5.600 de $8.000."""
         owner, admin, member = family["owner"], family["admin"], family["member"]
 
-        # Meli maneja el auto ANTES de irse del grupo
+        # Sofía maneja el auto ANTES de irse del grupo
         _create_trip(vehicle, member, "2026-07-01", 1000, 1030)  # 30 km
 
         membership = GroupMembership.objects.get(group=family["group"], user=member)
@@ -102,14 +108,17 @@ class TestSettlementMath:
             vehicle, owner, "2026-07-03", odometer_km=1100, amount=Decimal("8000.00")
         )
 
-        # el km que manejó Meli sigue contando para reducir el km sin asignar...
         assert settlement.unassigned_km == 20  # 100 - 30 - 50
 
-        # ...pero ella ya no aparece en el detalle: no cobra ni paga nada
-        user_ids_in_detail = {d.user_id for d in settlement.details.all()}
-        assert member.id not in user_ids_in_detail
-        assert owner.id in user_ids_in_detail
-        assert admin.id in user_ids_in_detail
+        # paga sus km, pero no entra en el reparto de los 20 sin registrar: esos
+        # quedan entre los que eran integrantes al momento de la carga
+        details = {d.user_id: d for d in settlement.details.all()}
+        assert details[member.id].registered_km == 30
+        assert details[member.id].unassigned_km_share == Decimal("0.00")
+        assert details[member.id].amount_owed == Decimal("2400.00")
+        assert details[owner.id].amount_owed == Decimal("4800.00")
+        assert details[admin.id].amount_owed == Decimal("800.00")
+        assert_parts_sum_total(settlement)
 
 
 class TestTripProrationAcrossBoundaries:
@@ -157,7 +166,7 @@ class TestLateTripsAndEdits:
         )
         assert settlement.unassigned_km == 50
 
-        # se habían olvidado de cargar un viaje de Cami; lo cargan tarde y
+        # se habían olvidado de cargar un viaje de Lucía; lo cargan tarde y
         # cae dentro del rango de km de un settlement que ya existe
         _create_trip(vehicle, admin, "2026-07-01", 1050, 1080)  # 30 km
 

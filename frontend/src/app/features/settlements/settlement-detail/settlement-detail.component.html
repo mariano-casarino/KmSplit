@@ -67,14 +67,22 @@
     </div>
 
     <div class="section-title">Desglose por integrante</div>
+    @if (splitNote(); as note) {
+      <p class="muted split-note">{{ note }}</p>
+    }
     <div class="details-list">
       @for (detail of sortedDetails(); track detail.id) {
         <div class="detail-row">
           <div class="detail-header">
-            <span class="detail-name">{{ detail.user_name }}</span>
+            <span class="detail-name">
+              {{ detail.user_name }}
+              @if (isFormerMember(detail.user)) {
+                <span class="former-member">(ya no está en el grupo)</span>
+              }
+            </span>
             <div class="detail-amount-row">
               <span class="detail-amount">${{ detail.amount_owed | argNumber: 'money' }}</span>
-              @if (canMarkPaid() && (detail.amount_owed > 0 || detail.unassigned_km_share > 0)) {
+              @if (canMarkPaid() && canTogglePaid(detail)) {
                 <button
                   class="paid-checkbox"
                   type="button"
@@ -85,7 +93,7 @@
                 >
                   @if (detail.paid) { ✓ }
                 </button>
-              } @else if (canMarkPaid() && detail.amount_owed <= 0 && detail.unassigned_km_share <= 0) {
+              } @else if (canMarkPaid()) {
                 <span class="paid-checkbox checked" aria-hidden="true">✓</span>
               }
             </div>
@@ -97,6 +105,9 @@
             }
             = {{ detail.km_driven | argNumber: 'decimal' }} km ({{ detail.percentage | argNumber: 'decimal' }}%)
           </p>
+          @if (paymentNote(detail); as note) {
+            <p class="payment-note">{{ note }}</p>
+          }
         </div>
       }
     </div>

@@ -20,7 +20,8 @@ class GroupMembershipInline(admin.TabularInline):
 
 @admin.register(Group)
 class GroupAdmin(admin.ModelAdmin):
-    list_display = ("name", "invite_code", "created_by", "created_at")
+    list_display = ("name", "invite_code", "created_by", "created_at", "archived_at")
+    list_filter = (("archived_at", admin.EmptyFieldListFilter),)
     inlines = [GroupMembershipInline]
 
 

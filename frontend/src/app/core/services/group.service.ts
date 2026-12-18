@@ -82,6 +82,13 @@ export class GroupService {
       .pipe(tap(() => this.invalidate()));
   }
 
+  /** Genera un código de invitación nuevo; el anterior deja de servir (W-04). */
+  regenerateInviteCode(groupId: number): Observable<Group> {
+    return this.http
+      .post<Group>(`${this.baseUrl}/${groupId}/invite-code/`, {})
+      .pipe(tap(() => this.invalidate()));
+  }
+
   updateMember(
     groupId: number,
     userId: number,

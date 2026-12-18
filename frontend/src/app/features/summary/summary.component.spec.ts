@@ -18,7 +18,7 @@ function paramMap(params: Record<string, string>) {
 
 const MEMBERS = [
   { id: 1, user: 1, user_name: 'Marian', user_email: '', user_avatar: '', role: 'owner', is_active: true, joined_at: '' },
-  { id: 2, user: 2, user_name: 'Meli', user_email: '', user_avatar: '', role: 'member', is_active: true, joined_at: '' },
+  { id: 2, user: 2, user_name: 'Sofía', user_email: '', user_avatar: '', role: 'member', is_active: true, joined_at: '' },
 ];
 
 const VEHICLE = {
@@ -57,7 +57,7 @@ const DASHBOARD = {
     { id: 9, vehicle: 3, loaded_by: 2, load_date: '2026-12-02', odometer_km: 95_931, amount: 80008, liters: null, created_at: '' },
   ],
   settlements: [
-    { id: 2, vehicle: 3, fuel_load: 9, period_start_km: 95_931, period_end_km: 95_961, total_amount: 80008, unassigned_km: 7, status: 'pendiente', status_updated_by: null, load_date: '2026-12-02', loaded_by: 2, loaded_by_name: 'Meli', created_at: '', details: [] },
+    { id: 2, vehicle: 3, fuel_load: 9, period_start_km: 95_931, period_end_km: 95_961, total_amount: 80008, unassigned_km: 7, status: 'pendiente', status_updated_by: null, load_date: '2026-12-02', loaded_by: 2, loaded_by_name: 'Sofía', created_at: '', details: [] },
   ],
 };
 
@@ -160,7 +160,7 @@ describe('SummaryComponent (km sin registrar en los últimos 7 días)', () => {
     expect(estimate.kmPerLiter).toBeNull();
     expect(estimate.hasModel).toBe(true);
 
-    // Meli (54 km) gastó más que Marian (13 + 38 = 51 km).
+    // Sofía (54 km) gastó más que Marian (13 + 38 = 51 km).
     expect(estimate.members.map((m) => m.userId)).toEqual([2, 1]);
     expect(estimate.members[0].estimatedCost).toBeCloseTo(144_014.4, 1);
     expect(estimate.members[1].estimatedCost).toBeCloseTo(136_013.6, 1);
