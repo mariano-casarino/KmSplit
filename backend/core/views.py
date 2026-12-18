@@ -505,18 +505,29 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
             detail = settlement.details.filter(id=detail_id).first()
             if not detail:
                 return Response({"detail": "Detalle no encontrado"}, status=status.HTTP_404_NOT_FOUND)
-            detail.paid = paid
+            if detail.paid == paid:
+                # ya estaba así: no se pisa lo que destildar tiene que restaurar
+                return Response(SettlementSerializer(settlement).data)
             if paid:
+                # se guarda lo pagado hasta ahora, para que destildar lo restaure
+                detail.prev_paid_amount = detail.paid_amount
+                detail.prev_paid_at = detail.paid_at
+                detail.prev_paid_by_id = detail.paid_by_id
                 # lo que pagó: contra esto se comparan los recálculos (M-10)
                 detail.paid_amount = detail.amount_owed
                 detail.paid_at = timezone.now()
                 detail.paid_by = request.user
             else:
-                detail.paid_amount = None
-                detail.paid_at = None
-                detail.paid_by = None
+                detail.paid_amount = detail.prev_paid_amount
+                detail.paid_at = detail.prev_paid_at
+                detail.paid_by_id = detail.prev_paid_by_id
+                detail.prev_paid_amount = detail.prev_paid_at = detail.prev_paid_by_id = None
+            detail.paid = paid
             # update_fields: si la fila ya no existiera, falla en vez de insertarla
-            detail.save(update_fields=["paid", "paid_amount", "paid_at", "paid_by"])
+            detail.save(update_fields=[
+                "paid", "paid_amount", "paid_at", "paid_by",
+                "prev_paid_amount", "prev_paid_at", "prev_paid_by",
+            ])
             services.invalidate_vehicle_dashboard(settlement.vehicle_id)
             return Response(SettlementSerializer(settlement).data)
 

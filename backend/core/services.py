@@ -277,6 +277,7 @@ def recalculate_settlement(settlement):
         # compara siempre contra lo pagado, para que los centavos no se acumulen.
         prev = previous_by_user.get(user_id)
         reference = paid_reference(prev) if prev else None
+        undo = (None, None, None)  # lo que restaura destildar
         if user_id == loader_id:
             paid, paid_at, paid_by_id, paid_amount = True, None, None, None
         elif reference is None:
@@ -284,6 +285,7 @@ def recalculate_settlement(settlement):
         else:
             paid = abs(amount_owed - reference) <= PAID_TOLERANCE
             paid_at, paid_by_id, paid_amount = prev.paid_at, prev.paid_by_id, reference
+            undo = (prev.prev_paid_amount, prev.prev_paid_at, prev.prev_paid_by_id)
 
         details.append(
             SettlementDetail(
@@ -299,6 +301,9 @@ def recalculate_settlement(settlement):
                 paid_amount=paid_amount,
                 paid_at=paid_at,
                 paid_by_id=paid_by_id,
+                prev_paid_amount=undo[0],
+                prev_paid_at=undo[1],
+                prev_paid_by_id=undo[2],
             )
         )
 

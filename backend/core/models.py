@@ -310,6 +310,17 @@ class SettlementDetail(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+    # Lo pagado antes de que el que cargó la tildara: destildar lo restaura.
+    # Vacío si antes no había nada pagado.
+    prev_paid_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    prev_paid_at = models.DateTimeField(null=True, blank=True)
+    prev_paid_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     def __str__(self):
         return f"{self.user} debe ${self.amount_owed} en {self.settlement}"
