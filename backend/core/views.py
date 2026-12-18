@@ -126,7 +126,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Group.objects.filter(
-            members__user=self.request.user, members__is_active=True
+            members__user=self.request.user, members__is_active=True, archived_at__isnull=True,
         ).distinct()
 
     def perform_destroy(self, instance):
@@ -165,45 +165,43 @@ class GroupViewSet(viewsets.ModelViewSet):
     def leave(self, request, pk=None):
         """POST /api/groups/{pk}/leave/ — el usuario abandona el grupo."""
         group = self.get_object()
-        membership = get_membership(request.user, group)
-        if membership is None:
-            return Response(
-                {"detail": "No sos miembro de este grupo."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if membership.role == "owner":
-            successor = (
-                group.members.filter(is_active=True)
-                .exclude(user=request.user)
-                .order_by("joined_at")
-                .first()
-            )
-            if successor is None:
-                # el dueño era el único integrante -> no queda nadie para hacerse
-                # cargo, así que el grupo se elimina (y sus vehículos con él).
-                # Primero se bloquean los vehículos, como toda escritura (M-07):
-                # si no, el borrado en cascada toma viajes y partes antes que el
-                # vehículo y se cruza con una edición en curso.
-                with transaction.atomic():
-                    services.lock_vehicles(*group.vehicles.values_list("pk", flat=True))
-                    group.delete()
+        with transaction.atomic():
+            # primero los vehículos, como toda escritura (M-07): si no, un
+            # borrado en cascada toma viajes y partes antes que el vehículo
+            services.lock_vehicles(*group.vehicles.values_list("pk", flat=True))
+            membership = get_membership(request.user, group)
+            if membership is None:
                 return Response(
-                    {"detail": "Eras el único integrante, así que el grupo se eliminó."},
-                    status=status.HTTP_200_OK,
+                    {"detail": "No sos miembro de este grupo."},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
-            # si había más integrantes, el más antiguo pasa a ser dueño
-            successor.role = "owner"
-            successor.save(update_fields=["role"])
 
-        membership.is_active = False
-        membership.removed_at = timezone.now()
-        membership.save(update_fields=["is_active", "removed_at"])
+            others = group.members.filter(is_active=True).exclude(user=request.user)
+            detail = "Saliste del grupo."
+            if not others.exists():
+                # era el último: sin historial el grupo se elimina (y sus
+                # vehículos con él); con historial se archiva y se conserva
+                # todo (M-13). Antes el borrado chocaba con las liquidaciones.
+                if not _has_history(group.vehicles.all()):
+                    group.delete()
+                    return Response({"detail": "Eras el único integrante, así que el grupo se eliminó."})
+                group.archived_at = timezone.now()
+                group.save(update_fields=["archived_at"])
+                detail = "Eras el único integrante: el grupo se archivó y su historial quedó guardado."
+            elif membership.role == "owner":
+                # el más antiguo de los que quedan pasa a ser dueño
+                successor = others.order_by("joined_at").first()
+                successor.role = "owner"
+                successor.save(update_fields=["role"])
 
-        for vehicle in group.vehicles.all():
-            services.invalidate_vehicle_dashboard(vehicle.id)
+            membership.is_active = False
+            membership.removed_at = timezone.now()
+            membership.save(update_fields=["is_active", "removed_at"])
 
-        return Response({"detail": "Saliste del grupo."})
+            for vehicle in group.vehicles.all():
+                services.invalidate_vehicle_dashboard(vehicle.id)
+
+        return Response({"detail": detail})
 
     @action(detail=True, methods=["patch"], url_path="members/(?P<user_id>[^/.]+)")
     def update_member(self, request, pk=None, user_id=None):

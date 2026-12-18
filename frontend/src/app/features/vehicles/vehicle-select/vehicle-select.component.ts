@@ -128,16 +128,12 @@ leaveWarning = signal<string | null>(null);
     return group.members.some((m) => m.user === userId && m.role === 'owner');
   }
 
-  /** True si soy dueño y además el único integrante activo del grupo. */
-  iAmSoleOwner(group: Group): boolean {
+  /** True si soy el único integrante activo del grupo, con cualquier rol. */
+  iAmTheOnlyMember(group: Group): boolean {
     const userId = this.user()?.id;
     if (userId === undefined) return false;
     const active = group.members.filter((m) => m.is_active);
-    return (
-      active.length === 1 &&
-      active[0].user === userId &&
-      active[0].role === 'owner'
-    );
+    return active.length === 1 && active[0].user === userId;
   }
 
   /** Abre el diálogo de confirmación dentro de la app (no window.confirm). */
@@ -152,8 +148,12 @@ leaveWarning = signal<string | null>(null);
   }
 
   private leaveGroupWarning(group: Group): string | null {
-    if (this.iAmSoleOwner(group)) {
-      return 'Sos el único integrante: al salir, el grupo y sus vehículos se eliminarán definitivamente.';
+    if (this.iAmTheOnlyMember(group)) {
+      // con historial el back lo archiva; sin historial lo elimina (M-13)
+      return (
+        'Sos el único integrante: al salir, nadie más va a poder entrar al grupo. ' +
+        'Si tiene viajes o cargas, se archiva con todo su historial; si no, se elimina junto con sus vehículos.'
+      );
     }
     if (this.iAmOwner(group)) {
       return 'Como sos el dueño, el grupo quedará a cargo del integrante más antiguo.';

@@ -90,7 +90,8 @@ class JoinGroupSerializer(serializers.Serializer):
 
     def validate_invite_code(self, value):
         try:
-            self.group = Group.objects.get(invite_code=value)
+            # a un grupo archivado (M-13) no se une nadie
+            self.group = Group.objects.get(invite_code=value, archived_at__isnull=True)
         except Group.DoesNotExist:
             raise serializers.ValidationError("Código de invitación inválido")
         return value
