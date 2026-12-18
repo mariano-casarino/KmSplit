@@ -9,46 +9,107 @@ en el historial de Git.
 
 ## [No publicado]
 
+## [Publicado]
+
+## [1.1.1] — 2026-12-18
+
+### Cambiado
+
+- **Teclado numérico en los campos de km** (viaje, carga, alta y administración
+  del vehículo).
+
+### Corregido
+
+- **Km inicial al día en el formulario de viaje**: se vuelve a pedir al
+  servidor al entrar, al volver la app a primer plano y cuando el guardado
+  choca por km. Antes podía mostrar el km viejo si otro dispositivo había
+  registrado un viaje.
+- **Último vehículo validado al reanudar**: si ya no es de ninguno de los
+  grupos del usuario, se descarta en vez de abrirlo. Si el servidor ya no
+  devuelve el vehículo abierto, la app vuelve a la lista de vehículos.
+- **Salir de un grupo descarta el último vehículo** si era de ese grupo.
+
+### Seguridad
+
+- **Login y logout vacían las cachés**, evitando ver datos de otra cuenta en el
+  mismo dispositivo.
+
+## [1.1.0] — 2026-12-18
+
+Liquidaciones exactas y concurrencia segura.
+
 ### Agregado
 
+- **Pagos**: vista "Pagos" y card "Liquidaciones" con saldo a pagar; pagos
+  marcados por integrante (solo quien cargó), con tilde automático cuando todos
+  pagaron; monto pagado por parte (tolerancia de $0,05) y "destildar" que
+  restaura el estado anterior; edición y borrado de la última liquidación desde
+  Cargas.
+- Los participantes de cada liquidación quedan fijos (un ex-miembro paga solo
+  sus propios km) y, si nadie manejó en el período, el gasto se divide en
+  partes iguales.
+- **Resumen**: últimos 7 días con scroll, km sin registrar que se pueden
+  completar desde ahí y gasto estimado del período abierto por integrante.
+- Historial paginado de a 15 con "Ver más", "Ver todo" y "Ver menos".
+- Eliminar un viaje desde el formulario de edición, con confirmación.
+- La app se puede instalar (PWA con service worker y botón de instalación).
+- **Grupos**: se archivan cuando se va el último miembro con historial (y se
+  borran si no tienen); "Generar nuevo código" de invitación con confirmación;
+  el código rota al quitar a un miembro; límite de 10 intentos por hora para
+  unirse.
 - **Mail de bienvenida** para cada usuario nuevo (registro por email o alta con
   Google): agradece, explica los tres pasos para arrancar (crear el grupo,
   cargar viajes y cargas, ver la liquidación) y recuerda los dos extras: la
   campana y poder agregar la app a la pantalla de inicio.
 - `FRONTEND_URL` en el backend: los emails arman sus links con la URL pública
   del frontend (en producción, la de Vercel).
+- Animación de entrada en el login.
 - **Comando `recompress_images`** para las fotos que ya están guardadas: las
   vuelve a pasar por los presets (`--dry-run` para ver el ahorro antes de
   tocar nada). También avisa qué foto no se pudo procesar y sigue con las demás.
-- El backend **rechaza data URIs de más de 256 KiB**: es el techo que puede
-  romper un request, y la causa raíz de que una pantalla de detalle bajara
-  ~700 KB.
+- El backend **rechaza imágenes en data URI de más de 256 KiB**, así una foto
+  sin comprimir no vuelve a inflar las respuestas de la API.
+- Endpoint de salud `/api/health/` (base de datos y Redis), usado como
+  healthcheck del deploy.
 
 ### Cambiado
 
+- El reparto es exacto al centavo (método del resto mayor).
+- Editar un viaje recalcula las liquidaciones de su rango anterior y del nuevo;
+  si la parte ya estaba paga y la diferencia supera $0,05, pasa a impaga y
+  muestra lo pagado y lo que falta.
+- Los rangos de km se validan también con restricciones en la base de datos
+  (PostgreSQL, `btree_gist`) y las escrituras concurrentes se serializan con
+  bloqueos; los rechazos muestran el motivo en la app.
+- Las escrituras son transaccionales; caché, notificaciones y respaldo se
+  ejecutan después del commit.
+- Litros y montos de las cargas deben ser mayores a cero; el km del vehículo ya
+  no se edita a mano si hay liquidaciones.
 - **Las fotos se guardan comprimidas y con tamaño fijo** según para qué se usan:
   avatar 320 px/40 KiB, foto de grupo 480 px/80 KiB, foto de vehículo
   900 px/180 KiB. Antes se guardaba la foto tal cual la sacaba del teléfono y
   viajaba completa dentro de cada respuesta de la API, así que el avatar
   (que viene en `/auth/me`, en el grupo y en cada miembro del dashboard) se
-  descargaba una y otra vez en todas las pantallas. Con el recorte, el payload
-  del dashboard de un vehículo bajó de ~694 KB a ~90 KB.
+  descargaba una y otra vez en todas las pantallas. Con el recorte, el
+  dashboard de un vehículo pesa una fracción de lo que pesaba.
 - **`ChangeDetectionStrategy.OnPush` en todas las vistas**, con los cálculos
   caros del historial, el resumen y el selector de grupos pasados a `computed`
   (el índice de km sin registrar, los nombres de los miembros, los contadores
   por período y la cantidad de integrantes se calculaban en cada pasada de
   change detection, y el template los pedía varias veces cada una).
-- El historial y el resumen dejar de armar dos requests en serie: el grupo se
+- El historial y el resumen dejan de armar dos requests en serie: el grupo se
   encadena al vehículo en un solo `switchMap` en vez de pedirlo recién después
   de que llegara el vehículo.
 - El selector de grupos **lee el "último acceso" del `localStorage` una sola
   vez** (hacía un `getItem` + `JSON.parse` por grupo en cada render) y precalcula
   la cantidad de integrantes activos.
-- El `avatar` compartido ahora usa inputs de señal: las iniciales y el color
-  **se quedaban con los del primer render** aunque cambiaran los datos.
 - El dashboard **responde 304 sin cuerpo** si no cambió (ETag + `private,
   no-cache`): al ir del resumen al historial y volver, ya no se descarga el
   payload entero. `private` porque la respuesta es por usuario.
+- **Legibilidad y accesibilidad**: escala tipográfica, mayor contraste, SEO del
+  shell, formato ARS en cargas.
+- **Notificaciones**: solo las del vehículo seleccionado, del último período
+  liquidado y del actual.
 - **Los emails ahora salen en HTML maquetado** (tabla + estilos inline, la
   paleta de la app), no solo en texto plano: el código de recuperación va en
   una caja destacada con el link a la pantalla, y el botón tiene fallback VML
@@ -58,15 +119,45 @@ en el historial de Git.
 - Un único punto de envío (`core.mail.send_app_email`) elige Brevo o SMTP y
   **nunca rompe el endpoint**: si el proveedor falla, el alta de usuario o el
   pedido de código se completan igual.
+- **CI**: tests y build en cada push y PR.
 
 ### Corregido
 
-- La pantalla de administration pedía el grupo en un segundo round-trip después
+- El km inicial del viaje toma el mayor km final registrado; el km final por
+  defecto al completar un período sin registrar.
+- La pantalla de administración pedía el grupo en un segundo round-trip después
   de recibir el vehículo, dejando el spinner más tiempo del necesario.
 - La tab activa de la barra inferior se actualizaba por casualidad (leía
   `router.url`, que no es reactivo); ahora sigue a la navegación.
+- El `avatar` compartido **se quedaba con las iniciales y el color del primer
+  render** aunque cambiaran los datos; ahora usa inputs de señal.
 
-## [Publicado]
+### Seguridad
+
+- Permisos de escritura, edición y borrado de grupos y vehículos reforzados.
+- Los datos de un usuario solo se muestran a quienes comparten grupo.
+- Límite de intentos del código de recuperación por email.
+- Los errores 500 se registran sin exponer códigos.
+- Dependencias actualizadas: Django 5.2.20, SimpleJWT 5.5.1, Django REST
+  framework 3.18.3 y Angular 21.2.27.
+
+### Verificación
+
+- 367 tests de backend (pytest, 1 omitido a propósito) y 165 de frontend
+  (Vitest) en verde; tests de concurrencia repetidos 20 veces.
+- El deploy espera a la CI: Railway ("Wait for CI") y Vercel (Deployment
+  Checks).
+
+### Notas de actualización
+
+- Migraciones `core.0009` a `core.0014` (incluyen la extensión `btree_gist`);
+  se aplican solas en el deploy. Para volver atrás alcanza con redeployar la
+  versión anterior, sin revertir migraciones.
+
+### Limitaciones conocidas
+
+- Tildar "devuelto" en una parte de $0 y luego recalcular hace desaparecer la
+  fila, y no se puede destildar.
 
 ## [1.0.1] — 2026-09-29
 
@@ -215,6 +306,8 @@ MVP completo y desplegable.
 - Detalle de liquidación y botón de volver estilo iOS.
 - Tests automáticos de lógica de negocio y permisos de usuarios.
 
+[1.1.1]: https://github.com/mariano-casarino/KmSplit/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/mariano-casarino/KmSplit/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/mariano-casarino/KmSplit/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/mariano-casarino/KmSplit/compare/v0.2.1-beta...v1.0.0
 [0.2.1-beta]: https://github.com/mariano-casarino/KmSplit/compare/v0.2.0-beta...v0.2.1-beta
