@@ -2,9 +2,14 @@
 
 Cada request corre en su propio hilo, con su propia conexión a la base, y los
 tests son transaccionales (commits de verdad), así que los bloqueos se
-comportan como en producción. Para que el cruce sea siempre el mismo se
-agrega una pausa en el medio de la primera request: sin bloqueo por vehículo,
-la segunda se mete en el medio.
+comportan como en producción.
+
+Para forzar el cruce, la primera request hace una pausa en el medio (siempre
+dentro de su bloqueo) y la segunda arranca recién cuando la primera llegó a
+esa pausa: sin bloqueo, la segunda se mete en el medio. Así el orden no
+depende de tiempos ni de lo rápido que sea la máquina. Además, cada test
+acepta cualquiera de los resultados válidos, gane quien gane el bloqueo,
+salvo donde aceptar el otro orden escondería el error (se aclara en el test).
 """
 import threading
 import time
@@ -23,7 +28,8 @@ from core.serializers import FuelLoadSerializer, TripSerializer, VehicleSerializ
 pytestmark = pytest.mark.django_db(transaction=True)
 
 PAUSE = 0.6  # pausa dentro de la primera request
-HEAD_START = 0.2  # ventaja de la primera request sobre la segunda
+HEAD_START = 0.2  # sin pausa: separación entre una request y la siguiente
+GATE_TIMEOUT = 10  # si la primera nunca llega a la pausa, las demás arrancan igual
 
 
 def client_for(user):
@@ -32,18 +38,22 @@ def client_for(user):
     return client
 
 
-def run_concurrently(*calls):
-    """Corre cada llamada en su hilo; la k-ésima arranca k * HEAD_START
-    segundos después. Devuelve las respuestas en el mismo orden."""
+def run_concurrently(*calls, after=None):
+    """Corre cada llamada en su hilo y devuelve las respuestas en el mismo
+    orden. Con `after` (lo que devuelven pause_after y pause_before), las
+    demás arrancan cuando la primera ya llegó a la pausa, con su bloqueo
+    tomado. Sin `after`, la k-ésima arranca k * HEAD_START segundos después."""
     results = [None] * len(calls)
     errors = []
-    # La primera request del proceso carga las urls y DRF (unos 0,15 s): sin
-    # esto, la primera llamada a veces llegaba al bloqueo después de la segunda.
+    # La primera request del proceso carga las urls y DRF (unos 0,15 s)
     APIClient().get("/api/trips/")
 
     def worker(i, call):
         try:
-            time.sleep(i * HEAD_START)
+            if after is None:
+                time.sleep(i * HEAD_START)
+            elif i > 0:
+                after.wait(timeout=GATE_TIMEOUT)
             results[i] = call()
         except Exception as exc:  # noqa: BLE001
             errors.append(exc)
@@ -60,18 +70,22 @@ def run_concurrently(*calls):
 
 
 def pause_after(monkeypatch, cls, name, once=True):
-    """Pausa después del método `name`: la primera vez (once) o siempre."""
+    """Pausa después del método `name`: la primera vez (once) o siempre.
+    Devuelve un Event que se activa cuando empieza la pausa."""
     original = getattr(cls, name)
     state = {"done": False}
+    reached = threading.Event()
 
     def slow(*args, **kwargs):
         result = original(*args, **kwargs)
         if not (once and state["done"]):
             state["done"] = True
+            reached.set()
             time.sleep(PAUSE)
         return result
 
     monkeypatch.setattr(cls, name, slow)
+    return reached
 
 
 def post_trip(user, vehicle, start_km, end_km):
@@ -108,47 +122,63 @@ def assert_consistent(vehicle):
 
 
 def test_two_overlapping_trips_at_once(family, vehicle, monkeypatch):
-    pause_after(monkeypatch, TripSerializer, "validate")
+    """Gane quien gane, se guarda uno y el otro recibe el 400 de la
+    validación, porque espera al primero. Sin el bloqueo, el segundo chocaba
+    con la restricción de la base (409) o se guardaban los dos."""
+    inside = pause_after(monkeypatch, TripSerializer, "validate")
 
-    first, second = run_concurrently(
+    responses = run_concurrently(
         post_trip(family["owner"], vehicle, 1000, 1100),
         post_trip(family["admin"], vehicle, 1050, 1150),
+        after=inside,
     )
 
-    assert first.status_code == 201, first.data
-    assert second.status_code == 400, second.data
-    assert "se superponen" in second.data["non_field_errors"][0]
-    assert Trip.objects.filter(vehicle=vehicle).count() == 1
+    assert sorted(r.status_code for r in responses) == [201, 400], [r.data for r in responses]
+    saved = next(r for r in responses if r.status_code == 201)
+    rejected = next(r for r in responses if r.status_code == 400)
+    assert "se superponen" in rejected.data["non_field_errors"][0]
+    assert list(Trip.objects.filter(vehicle=vehicle).values_list("id", flat=True)) == [saved.data["id"]]
 
 
 def test_two_fuel_loads_at_once(family, vehicle, monkeypatch):
     """Antes: períodos (1000, 1100) y (1000, 1200), superpuestos."""
-    pause_after(monkeypatch, FuelLoadSerializer, "validate_odometer_km")
+    inside = pause_after(monkeypatch, FuelLoadSerializer, "validate_odometer_km")
 
-    first, second = run_concurrently(
+    at_1100, at_1200 = run_concurrently(
         post_fuel_load(family["owner"], vehicle, 1100),
         post_fuel_load(family["admin"], vehicle, 1200),
+        after=inside,
     )
 
-    assert (first.status_code, second.status_code) == (201, 201), (first.data, second.data)
+    assert at_1200.status_code == 201, at_1200.data
     periods = list(
         Settlement.objects.filter(vehicle=vehicle)
         .order_by("period_start_km")
         .values_list("period_start_km", "period_end_km")
     )
-    assert periods == [(1000, 1100), (1100, 1200)]
+    if at_1100.status_code == 201:
+        # entró primero la de 1100: dos períodos seguidos
+        assert periods == [(1000, 1100), (1100, 1200)]
+    else:
+        # entró primero la de 1200: la de 1100 ya queda por debajo del km
+        assert at_1100.status_code == 400, at_1100.data
+        assert "mayor al último registro (1200 km)" in at_1100.data["odometer_km"][0]
+        assert periods == [(1000, 1200)]
     assert_consistent(vehicle)
 
 
 def test_editing_the_vehicle_while_someone_loads_fuel(family, vehicle, monkeypatch):
     """Editar el nombre guardaba el vehículo entero con el km leído al
     empezar: si en el medio entraba una carga, el checkpoint volvía atrás."""
-    pause_after(monkeypatch, VehicleSerializer, "validate")
+    inside = pause_after(monkeypatch, VehicleSerializer, "validate")
     edit = lambda: client_for(family["owner"]).patch(  # noqa: E731
         f"/api/vehicles/{vehicle.id}/", {"name": "Fiesta Nuevo"}, format="json",
     )
 
-    edited, loaded = run_concurrently(edit, post_fuel_load(family["admin"], vehicle, 1100))
+    # en cualquier orden: el nombre nuevo y el km de la carga
+    edited, loaded = run_concurrently(
+        edit, post_fuel_load(family["admin"], vehicle, 1100), after=inside,
+    )
 
     assert (edited.status_code, loaded.status_code) == (200, 201), (edited.data, loaded.data)
     vehicle.refresh_from_db()
@@ -174,7 +204,7 @@ def test_marking_paid_while_a_trip_is_edited(family, vehicle, monkeypatch):
     )
     settlement = services.create_settlement_for_fuel_load(fuel_load)
     lucia = SettlementDetail.objects.get(settlement=settlement, user=admin)
-    pause_before_save(monkeypatch)
+    inside = pause_before_save(monkeypatch)
 
     marked, edited = run_concurrently(
         lambda: client_for(owner).patch(
@@ -184,14 +214,23 @@ def test_marking_paid_while_a_trip_is_edited(family, vehicle, monkeypatch):
         lambda: client_for(owner).patch(
             f"/api/trips/{owner_trip.id}/", {"end_km": 1040}, format="json",
         ),
+        after=inside,
     )
 
-    assert (marked.status_code, edited.status_code) == (200, 200), (marked.data, edited.data)
+    assert edited.status_code == 200, edited.data
     assert SettlementDetail.objects.filter(settlement=settlement, user=admin).count() == 1
     assert_consistent(vehicle)
-    # el pago quedó registrado y el recálculo lo comparó contra lo pagado
     row = SettlementDetail.objects.get(settlement=settlement, user=admin)
-    assert row.paid_amount == Decimal("5500.00")
+    if marked.status_code == 200:
+        # se marcó antes del recálculo: lo pagado (5500) queda guardado y el
+        # recálculo lo compara contra lo que le toca ahora (D5)
+        assert row.paid_amount == Decimal("5500.00")
+        assert row.paid == (abs(row.amount_owed - row.paid_amount) <= services.PAID_TOLERANCE)
+    else:
+        # el recálculo fue primero y volvió a crear las partes: la que se
+        # quería marcar ya no existe
+        assert marked.status_code == 404, marked.data
+        assert (row.paid, row.paid_amount) == (False, None)
 
 
 def pause_before(monkeypatch, cls, name):
@@ -200,26 +239,30 @@ def pause_before(monkeypatch, cls, name):
     original = getattr(cls, name)
     state = {"done": False}
 
+    reached = threading.Event()
+
     def slow(*args, **kwargs):
         if not state["done"]:
             state["done"] = True
+            reached.set()
             time.sleep(PAUSE)
         return original(*args, **kwargs)
 
     monkeypatch.setattr(cls, name, slow)
+    return reached
 
 
 def pause_before_save(monkeypatch):
-    pause_before(monkeypatch, SettlementDetail, "save")
+    return pause_before(monkeypatch, SettlementDetail, "save")
 
 
 def test_consecutive_loads_and_trips_by_several_people(family, vehicle):
     """Sin pausas: varias personas cargando viajes y cargas casi a la vez.
-    Todo queda consistente."""
+    Todo queda consistente, en el orden en que entren."""
     owner, admin, member = family["owner"], family["admin"], family["member"]
     Vehicle.objects.filter(pk=vehicle.pk).update(split_unassigned_km_all_members=False)
 
-    responses = run_concurrently(
+    trip_1, trip_2, trip_3, load_1090, trip_4, load_1120 = run_concurrently(
         post_trip(owner, vehicle, 1000, 1030),
         post_trip(admin, vehicle, 1030, 1060),
         post_trip(member, vehicle, 1060, 1090),
@@ -228,10 +271,21 @@ def test_consecutive_loads_and_trips_by_several_people(family, vehicle):
         post_fuel_load(admin, vehicle, 1120, amount="4000.00"),
     )
 
-    assert [r.status_code for r in responses] == [201] * 6, [r.data for r in responses]
+    trips = [trip_1, trip_2, trip_3, trip_4]
+    assert [r.status_code for r in trips] == [201] * 4, [r.data for r in trips]
+    assert load_1120.status_code == 201, load_1120.data
     assert_consistent(vehicle)
-    periods = Settlement.objects.filter(vehicle=vehicle).order_by("period_start_km")
-    assert [(s.period_start_km, s.period_end_km) for s in periods] == [(1000, 1090), (1090, 1120)]
+    periods = [
+        (s.period_start_km, s.period_end_km)
+        for s in Settlement.objects.filter(vehicle=vehicle).order_by("period_start_km")
+    ]
+    if load_1090.status_code == 201:
+        assert periods == [(1000, 1090), (1090, 1120)]
+    else:
+        # la de 1120 entró antes: la de 1090 ya queda por debajo del km
+        assert load_1090.status_code == 400, load_1090.data
+        assert periods == [(1000, 1120)]
+    assert Trip.objects.filter(vehicle=vehicle).count() == 4
 
 
 def test_runs_against_postgres():
@@ -248,17 +302,25 @@ def test_deleting_the_group_while_its_first_trip_is_saved(family, vehicle, monke
     esperaba al viaje y el borrado en cascada fallaba al final con un error
     genérico. Ahora bloquea primero los vehículos, como toda escritura, y
     revisa el historial ya con el bloqueo: responde el 409 de siempre."""
-    pause_after(monkeypatch, TripSerializer, "validate")
+    group = family["group"]
+    inside = pause_after(monkeypatch, TripSerializer, "validate")
 
     created, deleted = run_concurrently(
         post_trip(family["admin"], vehicle, 1000, 1050),
-        lambda: client_for(family["owner"]).delete(f"/api/groups/{family['group'].id}/"),
+        lambda: client_for(family["owner"]).delete(f"/api/groups/{group.id}/"),
+        after=inside,
     )
 
-    assert created.status_code == 201, created.data
-    assert deleted.status_code == 409, deleted.data
-    assert "viajes o cargas registradas" in deleted.data["detail"]
-    assert Trip.objects.filter(vehicle=vehicle).count() == 1
+    if created.status_code == 201:
+        assert deleted.status_code == 409, deleted.data
+        assert "viajes o cargas registradas" in deleted.data["detail"]
+        assert Trip.objects.filter(vehicle=vehicle).count() == 1
+    else:
+        # el borrado fue primero: el auto ya no existe y el viaje se rechaza
+        assert deleted.status_code == 204, deleted.data
+        assert created.status_code == 400, created.data
+        assert "vehicle" in created.data
+        assert not Group.objects.filter(pk=group.pk).exists()
 
 
 def test_changing_the_status_while_a_trip_is_edited(family, vehicle, monkeypatch):
@@ -274,13 +336,15 @@ def test_changing_the_status_while_a_trip_is_edited(family, vehicle, monkeypatch
     )
     settlement = services.create_settlement_for_fuel_load(fuel_load)
     assert settlement.unassigned_km == 50
-    pause_before(monkeypatch, Settlement, "save")
+    inside = pause_before(monkeypatch, Settlement, "save")
 
+    # en cualquier orden: el estado nuevo y los km del recálculo
     marked, edited = run_concurrently(
         lambda: client_for(owner).patch(
             f"/api/settlements/{settlement.id}/mark_status/", {"status": "pagado"}, format="json",
         ),
         lambda: client_for(admin).patch(f"/api/trips/{trip.id}/", {"end_km": 1080}, format="json"),
+        after=inside,
     )
 
     assert (marked.status_code, edited.status_code) == (200, 200), (marked.data, edited.data)
@@ -316,13 +380,16 @@ def test_two_members_leave_a_group_without_vehicles_at_once(make_user, monkeypat
     lucia = make_user("Lucía", "lucia.sinauto@test.com")
     sofia = make_user("Sofía", "sofia.sinauto@test.com")
     group = group_without_vehicles(lucia, sofia)
-    pause_before(monkeypatch, GroupMembership, "save")
+    inside = pause_before(monkeypatch, GroupMembership, "save")
 
-    first, second = run_concurrently(leave(lucia, group), leave(sofia, group))
+    responses = run_concurrently(leave(lucia, group), leave(sofia, group), after=inside)
 
-    assert (first.status_code, second.status_code) == (200, 200), (first.data, second.data)
-    assert first.data["detail"] == "Saliste del grupo."
-    assert second.data["detail"] == "Eras el único integrante, así que el grupo se eliminó."
+    # gane quien gane: una sale y la otra, ya sola, elimina el grupo
+    assert [r.status_code for r in responses] == [200, 200], [r.data for r in responses]
+    assert sorted(r.data["detail"] for r in responses) == [
+        "Eras el único integrante, así que el grupo se eliminó.",
+        "Saliste del grupo.",
+    ]
     assert not Group.objects.filter(pk=group.pk).exists()
 
 
@@ -332,30 +399,44 @@ def test_joining_while_the_last_member_leaves_a_group_without_vehicles(make_user
     sofia = make_user("Sofía", "sofia.sinauto@test.com")
     ana = make_user("Ana", "ana.sinauto@test.com")
     group = group_without_vehicles(sofia)
-    pause_after(monkeypatch, views, "_has_history")
+    inside = pause_after(monkeypatch, views, "_has_history")
 
-    left, joined = run_concurrently(leave(sofia, group), join_with(ana, group.invite_code))
+    left, joined = run_concurrently(
+        leave(sofia, group), join_with(ana, group.invite_code), after=inside,
+    )
 
     assert left.status_code == 200, left.data
-    assert left.data["detail"] == "Eras el único integrante, así que el grupo se eliminó."
-    assert joined.status_code == 400, joined.data
-    assert joined.data["invite_code"] == ["Código de invitación inválido"]
-    assert not Group.objects.filter(pk=group.pk).exists()
-    assert not GroupMembership.objects.filter(user=ana).exists()
+    if joined.status_code == 400:
+        # salió primero: el grupo se eliminó y el código ya no sirve
+        assert left.data["detail"] == "Eras el único integrante, así que el grupo se eliminó."
+        assert joined.data["invite_code"] == ["Código de invitación inválido"]
+        assert not Group.objects.filter(pk=group.pk).exists()
+        assert not GroupMembership.objects.filter(user=ana).exists()
+    else:
+        # Ana entró primero: Sofía sale y el grupo queda a cargo de Ana
+        assert joined.status_code == 200, joined.data
+        assert left.data["detail"] == "Saliste del grupo."
+        assert GroupMembership.objects.get(group=group, user=ana, is_active=True).role == "owner"
 
 
 def test_joining_with_the_code_that_is_being_replaced(make_user, monkeypatch):
     """Sofía genera un código nuevo mientras Ana se une con el anterior.
-    Antes Ana entraba igual; ahora espera y el código viejo ya no sirve."""
+    Antes Ana entraba igual; ahora espera y el código viejo ya no sirve.
+
+    Este es el único que no acepta el otro orden: si Ana entrara primero,
+    quedaría adentro igual que cuando falta el bloqueo, y el test no probaría
+    nada. Por eso Ana arranca cuando Sofía ya cambió el código con el grupo
+    bloqueado (no depende de tiempos)."""
     sofia = make_user("Sofía", "sofia.sinauto@test.com")
     ana = make_user("Ana", "ana.sinauto@test.com")
     group = group_without_vehicles(sofia)
     old_code = group.invite_code
-    pause_after(monkeypatch, Group, "save")
+    inside = pause_after(monkeypatch, Group, "save")
 
     regenerated, joined = run_concurrently(
         lambda: client_for(sofia).post(f"/api/groups/{group.id}/invite-code/"),
         join_with(ana, old_code),
+        after=inside,
     )
 
     assert regenerated.status_code == 200, regenerated.data
