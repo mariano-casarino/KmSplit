@@ -37,6 +37,9 @@ def run_concurrently(*calls):
     segundos después. Devuelve las respuestas en el mismo orden."""
     results = [None] * len(calls)
     errors = []
+    # La primera request del proceso carga las urls y DRF (unos 0,15 s): sin
+    # esto, la primera llamada a veces llegaba al bloqueo después de la segunda.
+    APIClient().get("/api/trips/")
 
     def worker(i, call):
         try:
