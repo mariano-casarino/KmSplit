@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { Group, GroupMembership, GroupRole } from '../../../core/models/group.model';
@@ -34,6 +35,7 @@ import { retryTransient } from '../../../shared/utils/retry-transient.util';
 })
 export class VehicleHomeComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private vehicleService = inject(VehicleService);
   private groupService = inject(GroupService);
   private auth = inject(AuthService);
@@ -93,8 +95,20 @@ export class VehicleHomeComponent implements OnInit {
         this.myRole.set(membership?.role ?? null);
         this.loading.set(false);
       },
-      error: () => this.failLoading(),
+      error: (err: HttpErrorResponse) =>
+        err.status === 404 || err.status === 403 ? this.leaveMissingVehicle() : this.failLoading(),
     });
+  }
+
+  /** El vehículo ya no es del usuario (salió del grupo, lo archivaron o lo
+   *  borraron): reintentar no sirve. Se descarta como "último vehículo" y se
+   *  vuelve al inicio, sin dejar esta pantalla en el historial. */
+  private leaveMissingVehicle(): void {
+    if (this.vehicleService.getLastVehicleId() === this.vehicleId) {
+      this.vehicleService.clearLastVehicle();
+    }
+    this.vehicleService.invalidate(this.vehicleId);
+    this.router.navigate(['/vehiculos'], { replaceUrl: true });
   }
 
   // Si tras reintentar la vista del vehículo no carga (éxito el típico fallo

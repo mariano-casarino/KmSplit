@@ -21,11 +21,15 @@ export class SessionResumeService {
   private vehicleService = inject(VehicleService);
 
   /** Ruta a la que navegar tras el login (los errores se propagan: el
-   *  llamador decide el fallback). */
+   *  llamador decide el fallback). Lo guardado se valida contra los grupos y
+   *  vehículos que el servidor dice que el usuario tiene hoy (el login vacía
+   *  las cachés): si salió del grupo o lo borraron, se descarta. */
   resumeRoute(): Observable<string[]> {
     return this.groupService.list().pipe(
       switchMap((groups) => {
         if (groups.length === 0) {
+          this.groupService.clearActiveGroup();
+          this.vehicleService.clearLastVehicle();
           return of(['/grupos/nuevo']);
         }
         const picked = this.pickGroup(groups);
@@ -33,8 +37,13 @@ export class SessionResumeService {
 
         return this.vehicleService.list().pipe(
           map((vehicles) => {
-            const groupVehicles = vehicles.filter((v) => v.group === picked.id);
             const lastId = this.vehicleService.getLastVehicleId();
+            if (lastId !== null && !vehicles.some((v) => v.id === lastId)) {
+              // ya no es de ninguno de sus grupos
+              this.vehicleService.clearLastVehicle();
+              return ['/vehiculos'];
+            }
+            const groupVehicles = vehicles.filter((v) => v.group === picked.id);
             if (lastId !== null && groupVehicles.some((v) => v.id === lastId)) {
               return ['/vehiculo', String(lastId)];
             }

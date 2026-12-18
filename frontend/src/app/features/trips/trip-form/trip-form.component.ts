@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -32,6 +32,15 @@ function calcularKmFinal(kmInicial: number, digitos: string): number {
   return candidato;
 }
 
+/** El último viaje del usuario (por fecha y, en el mismo día, el más nuevo). */
+function latestTripOf(trips: Trip[], userId: number | undefined): Trip | null {
+  if (!userId) return null;
+  const own = trips
+    .filter((t) => t.user === userId)
+    .sort((a, b) => (a.trip_date === b.trip_date ? b.id - a.id : a.trip_date < b.trip_date ? 1 : -1));
+  return own[0] ?? null;
+}
+
 @Component({
   selector: 'app-trip-form',
   standalone: true,
@@ -47,6 +56,7 @@ export class TripFormComponent implements OnInit {
   private tripService = inject(TripService);
   private vehicleService = inject(VehicleService);
   private auth = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
 
   vehicleId = Number(this.route.snapshot.paramMap.get('id'));
   returnTo = this.route.snapshot.queryParamMap.get('returnTo');
@@ -59,6 +69,9 @@ export class TripFormComponent implements OnInit {
   private defaultStartKm = 0;
   /** Máximo km registrado en el vehículo, independiente de huecos que se estén llenando. */
   private maxRegisteredKm = 0;
+  /** Viene desde "Km sin registrar": el km inicial es el del hueco y el
+   *  refresco no lo toca. */
+  private fillingGap = false;
 
   loading = signal(false);
   loadingContext = signal(true);
@@ -106,10 +119,13 @@ export class TripFormComponent implements OnInit {
     // Velocidad: usuario, vehículo y viajes son independientes -> paralelo.
     // fetchMe es resiliente: si falla, el formulario igual se arma (solo se
     // pierde el nombre del usuario logueado por defecto).
+    // Vehículo y viajes salen siempre del servidor: otro integrante pudo
+    // registrar un viaje o una carga desde otro dispositivo, y con la caché
+    // (60 s) el km inicial quedaba viejo y el guardado chocaba.
     forkJoin({
       user: this.auth.fetchMe().pipe(catchError(() => of(null))),
-      vehicle: this.vehicleService.get(this.vehicleId),
-      trips: this.tripService.listByVehicle(this.vehicleId),
+      vehicle: this.vehicleService.get(this.vehicleId, { fresh: true }),
+      trips: this.tripService.listByVehicle(this.vehicleId, { fresh: true }),
     }).subscribe({
       next: ({ user, vehicle, trips }) => {
         if (user) this.userName.set(user.name);
@@ -122,6 +138,7 @@ export class TripFormComponent implements OnInit {
         // end_km es un atajo (últimos dígitos): debe calcular al km final del hueco (gapEndKm),
         // no al tamaño del hueco (diff). Usamos los últimos 3 dígitos de gapEndKm.
         if (gapStartKm !== null && gapEndKm !== null && gapEndKm > gapStartKm) {
+          this.fillingGap = true;
           this.defaultStartKm = gapStartKm;
           this.form.patchValue({
             start_km: this.defaultStartKm,
@@ -133,14 +150,7 @@ export class TripFormComponent implements OnInit {
           this.form.patchValue({ start_km: this.defaultStartKm });
         }
 
-        const ownTrips = user
-          ? trips
-              .filter((t) => t.user === user.id)
-              .sort((a, b) =>
-                a.trip_date === b.trip_date ? b.id - a.id : a.trip_date < b.trip_date ? 1 : -1,
-              )
-          : [];
-        this.lastOwnTrip.set(ownTrips[0] ?? null);
+        this.lastOwnTrip.set(latestTripOf(trips, user?.id));
 
         if (tripIdToEdit) {
           const trip = trips.find((t) => t.id === Number(tripIdToEdit));
@@ -158,6 +168,45 @@ export class TripFormComponent implements OnInit {
         this.loadingContext.set(false);
       },
       error: () => this.loadingContext.set(false),
+    });
+
+    this.refreshWhenBackInForeground();
+  }
+
+  /** Al volver a la app (otra pestaña, otra app, pantalla bloqueada) el km
+   *  pudo cambiar desde otro dispositivo. Sin polling: solo en ese momento. */
+  private refreshWhenBackInForeground(): void {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') this.refreshStartKm();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+  }
+
+  /** Vuelve a pedir el vehículo y sus viajes al servidor y recalcula el km
+   *  inicial por defecto. Solo lo cambia en un registro nuevo y si sigue
+   *  siendo el que puso la app: no pisa un km escrito a mano, el de un viaje
+   *  que se edita ni el de un hueco que se está llenando. */
+  private refreshStartKm(): void {
+    if (this.loadingContext()) return;
+    forkJoin({
+      vehicle: this.vehicleService.get(this.vehicleId, { fresh: true }),
+      trips: this.tripService.listByVehicle(this.vehicleId, { fresh: true }),
+    }).subscribe({
+      next: ({ vehicle, trips }) => {
+        this.maxRegisteredKm = trips.reduce((maxKm, t) => Math.max(maxKm, t.end_km), vehicle.current_km);
+        if (!this.fillingGap) {
+          const previousDefault = this.defaultStartKm;
+          this.defaultStartKm = this.maxRegisteredKm;
+          const startKm = this.form.controls.start_km;
+          if (!this.editingTripId() && startKm.value === previousDefault) {
+            startKm.setValue(this.defaultStartKm);
+          }
+        }
+        this.lastOwnTrip.set(latestTripOf(trips, this.auth.getCurrentUser()?.id));
+      },
+      // sin conexión queda lo que había; el próximo regreso lo reintenta
+      error: () => undefined,
     });
   }
 
@@ -227,15 +276,7 @@ export class TripFormComponent implements OnInit {
         this.maxRegisteredKm = trips.reduce((maxKm, t) => Math.max(maxKm, t.end_km), this.maxRegisteredKm);
         this.defaultStartKm = this.maxRegisteredKm;
 
-        const userId = this.auth.getCurrentUser()?.id;
-        const ownTrips = userId
-          ? trips
-              .filter((t) => t.user === userId)
-              .sort((a, b) =>
-                a.trip_date === b.trip_date ? b.id - a.id : a.trip_date < b.trip_date ? 1 : -1,
-              )
-          : [];
-        this.lastOwnTrip.set(ownTrips[0] ?? null);
+        this.lastOwnTrip.set(latestTripOf(trips, this.auth.getCurrentUser()?.id));
         this.exitEditMode();
       },
       error: () => this.exitEditMode(),
@@ -366,6 +407,9 @@ export class TripFormComponent implements OnInit {
             (err.status === 409 ? err.error?.detail : null) ??
             'No pudimos guardar el viaje. Revisá los datos. Si el error persiste, puede ser que no tengas permiso para editar este viaje.',
         );
+        // km superpuestos: el 400 de la validación o el 409 si otro guardó al
+        // mismo tiempo. El km inicial que se veía puede estar viejo.
+        if (err.status === 400 || err.status === 409) this.refreshStartKm();
       },
     });
   }

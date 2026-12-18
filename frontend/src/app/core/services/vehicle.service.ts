@@ -39,9 +39,11 @@ export class VehicleService {
     );
   }
 
-  get(id: number): Observable<Vehicle> {
+  /** `fresh` saltea la caché: el formulario de viaje necesita el km al día,
+   *  que pudo cambiar desde otro dispositivo. */
+  get(id: number, options: { fresh?: boolean } = {}): Observable<Vehicle> {
     const hit = this.cache.get(id);
-    if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
+    if (!options.fresh && hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return of(hit.vehicle);
     }
     return this.http.get<Vehicle>(`${this.baseUrl}/${id}/`).pipe(
@@ -71,6 +73,14 @@ export class VehicleService {
       this.cache.delete(id);
       this.dashboardCache.delete(id);
     }
+  }
+
+  /** Vacía todas las cachés (lista, detalles y dashboards). Al cambiar de
+   *  sesión o al salir de un grupo, nada de lo cacheado sirve. */
+  clearCache(): void {
+    this.listCache = null;
+    this.cache.clear();
+    this.dashboardCache.clear();
   }
 
   create(data: Partial<Vehicle>): Observable<Vehicle> {

@@ -16,6 +16,9 @@ import {
 } from '../models/auth.model';
 import { User } from '../models/user.model';
 import { retryTransient } from '../../shared/utils/retry-transient.util';
+import { GroupService } from './group.service';
+import { TripService } from './trip.service';
+import { VehicleService } from './vehicle.service';
 
 const ACCESS_TOKEN_KEY = 'kmsplit_access_token';
 const REFRESH_TOKEN_KEY = 'kmsplit_refresh_token';
@@ -24,6 +27,9 @@ const REFRESH_TOKEN_KEY = 'kmsplit_refresh_token';
 export class AuthService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/auth`;
+  private groupService = inject(GroupService);
+  private vehicleService = inject(VehicleService);
+  private tripService = inject(TripService);
 
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   currentUser$ = this.currentUserSubject.asObservable();
@@ -76,6 +82,7 @@ export class AuthService {
         tap(({ access, refresh }) => {
           localStorage.setItem(ACCESS_TOKEN_KEY, access);
           if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+          this.clearSessionCaches();
         }),
       );
   }
@@ -97,6 +104,7 @@ export class AuthService {
         tap(({ access, refresh }) => {
           localStorage.setItem(ACCESS_TOKEN_KEY, access);
           if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+          this.clearSessionCaches();
         }),
       );
   }
@@ -209,5 +217,18 @@ export class AuthService {
     localStorage.removeItem(ACCESS_TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     this.currentUserSubject.next(null);
+    this.clearSessionCaches();
+  }
+
+  /** Las cachés en memoria (60 s) son de la cuenta que las pidió. Sin vaciarlas,
+   *  quien entraba después en la misma pestaña reanudaba con los grupos y
+   *  vehículos de la sesión anterior y veía su dashboard sin pedirlo. Se
+   *  vacían al cerrar sesión y otra vez al iniciarla, por si un pedido de la
+   *  sesión anterior llegó tarde. */
+  private clearSessionCaches(): void {
+    this.groupService.invalidate();
+    this.vehicleService.clearCache();
+    this.tripService.clearCache();
+    this.userCache.clear();
   }
 }

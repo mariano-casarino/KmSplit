@@ -69,7 +69,7 @@
     <div class="fuel-field">
       <label class="fuel-label" for="odometer_km">Km odómetro</label>
       <div class="fuel-field-input">
-        <input id="odometer_km" class="field" type="number" formControlName="odometer_km" placeholder="Km del odómetro" />
+        <input id="odometer_km" class="field" type="number" inputmode="numeric" formControlName="odometer_km" placeholder="Km del odómetro" />
         @if (form.controls.odometer_km.invalid && form.controls.odometer_km.touched) {
           <p class="field-error">Ingresá el km del odómetro.</p>
         }

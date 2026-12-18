@@ -301,4 +301,12 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
     expect(fixture.componentInstance.errorMessage()).toBe('No pudimos guardar la carga. Revisá los datos.');
     drain();
   });
+
+  it('el km del odómetro abre el teclado numérico (los km son enteros)', () => {
+    const fixture = openLoad();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector('#odometer_km');
+    expect(input?.getAttribute('inputmode')).toBe('numeric');
+    drain();
+  });
 });

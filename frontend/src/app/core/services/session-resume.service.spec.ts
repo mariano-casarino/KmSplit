@@ -85,6 +85,40 @@ describe('SessionResumeService (auto-redirect tras login)', () => {
     http.expectOne(vehiclesUrl).flush([vehicle(3, 7)]);
   });
 
+  it('sin grupos descarta el grupo activo y el último vehículo guardados', () => {
+    // salió del único grupo que tenía (quedó archivado o borrado)
+    localStorage.setItem('kmsplit_active_group', '21');
+    localStorage.setItem('kmsplit_last_vehicle', '22');
+
+    service.resumeRoute().subscribe((route) => expect(route).toEqual(['/grupos/nuevo']));
+    http.expectOne(groupsUrl).flush([]);
+
+    expect(TestBed.inject(GroupService).getActiveGroupId()).toBeNull();
+    expect(TestBed.inject(VehicleService).getLastVehicleId()).toBeNull();
+  });
+
+  it('si el último vehículo ya no es de ningún grupo del usuario, lo descarta', () => {
+    localStorage.setItem('kmsplit_active_group', '7');
+    localStorage.setItem('kmsplit_last_vehicle', '22');
+
+    service.resumeRoute().subscribe((route) => expect(route).toEqual(['/vehiculos']));
+    http.expectOne(groupsUrl).flush([group(7, 'Familia')]);
+    http.expectOne(vehiclesUrl).flush([vehicle(3, 7)]);
+
+    expect(TestBed.inject(VehicleService).getLastVehicleId()).toBeNull();
+  });
+
+  it('si el último vehículo es de otro grupo del usuario, lo conserva', () => {
+    localStorage.setItem('kmsplit_active_group', '7');
+    localStorage.setItem('kmsplit_last_vehicle', '4');
+
+    service.resumeRoute().subscribe((route) => expect(route).toEqual(['/vehiculos']));
+    http.expectOne(groupsUrl).flush([group(7, 'Familia'), group(8, 'Trabajo')]);
+    http.expectOne(vehiclesUrl).flush([vehicle(3, 7), vehicle(4, 8)]);
+
+    expect(TestBed.inject(VehicleService).getLastVehicleId()).toBe(4);
+  });
+
   it('si el grupo activo ya no existe, usa el de acceso más reciente', () => {
     localStorage.setItem('kmsplit_active_group', '99');
     localStorage.setItem('kmsplit_last_group_access', JSON.stringify({ 7: 1000, 8: 5000 }));

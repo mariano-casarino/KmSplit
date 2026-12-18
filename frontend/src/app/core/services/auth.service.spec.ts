@@ -1,11 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../../environments/environment';
 import { User } from '../models/user.model';
 import { AuthService } from './auth.service';
+import { GroupService } from './group.service';
+import { TripService } from './trip.service';
+import { VehicleService } from './vehicle.service';
 
 const authUrl = `${environment.apiUrl}/auth`;
 const ACCESS = 'kmsplit_access_token';
@@ -209,5 +212,84 @@ describe('AuthService', () => {
 
     localStorage.setItem(ACCESS, jwt(Math.floor(Date.now() / 1000) - 60));
     expect(service.isAccessTokenFresh()).toBe(false);
+  });
+});
+describe('AuthService: al cambiar de sesión no quedan datos de la cuenta anterior', () => {
+  let service: AuthService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  /** Deja en caché lo que vio la sesión anterior: sus grupos, sus vehículos,
+   *  el dashboard y los viajes del vehículo 23. */
+  function cachePreviousSession(): void {
+    TestBed.inject(GroupService).list().subscribe();
+    http.expectOne(`${environment.apiUrl}/groups/`).flush([{ id: 22 }]);
+    const vehicles = TestBed.inject(VehicleService);
+    vehicles.list().subscribe();
+    http.expectOne(`${environment.apiUrl}/vehicles/`).flush([{ id: 23, group: 22 }]);
+    vehicles.get(23).subscribe();
+    http.expectOne(`${environment.apiUrl}/vehicles/23/`).flush({ id: 23, group: 22 });
+    vehicles.dashboard(23).subscribe();
+    http.expectOne(`${environment.apiUrl}/vehicles/23/dashboard/`).flush({});
+    TestBed.inject(TripService).listByVehicle(23).subscribe();
+    http.expectOne((r) => r.url === `${environment.apiUrl}/trips/`).flush([]);
+  }
+
+  /** Cada lectura tiene que volver a salir al servidor, no a la caché. */
+  function expectEverythingToBeFetchedAgain(): void {
+    TestBed.inject(GroupService).list().subscribe();
+    http.expectOne(`${environment.apiUrl}/groups/`).flush([]);
+    const vehicles = TestBed.inject(VehicleService);
+    vehicles.list().subscribe();
+    http.expectOne(`${environment.apiUrl}/vehicles/`).flush([]);
+    vehicles.get(23).subscribe({ error: () => undefined });
+    http.expectOne(`${environment.apiUrl}/vehicles/23/`).flush({}, { status: 404, statusText: 'Not Found' });
+    vehicles.dashboard(23).subscribe({ error: () => undefined });
+    http
+      .expectOne(`${environment.apiUrl}/vehicles/23/dashboard/`)
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    TestBed.inject(TripService).listByVehicle(23).subscribe();
+    http.expectOne((r) => r.url === `${environment.apiUrl}/trips/`).flush([]);
+  }
+
+  it('cerrar sesión vacía las cachés en memoria', () => {
+    cachePreviousSession();
+
+    service.logout().subscribe();
+    http.expectOne(`${authUrl}/logout/`).flush({});
+
+    expectEverythingToBeFetchedAgain();
+  });
+
+  it('iniciar sesión también las vacía (por si algo de la sesión anterior llegó tarde)', () => {
+    cachePreviousSession();
+
+    service.login({ email: 'ana@mail.com', password: 'x' }).subscribe();
+    http.expectOne(`${authUrl}/login/`).flush({ access: 'at', refresh: 'rt' });
+
+    expectEverythingToBeFetchedAgain();
+  });
+
+  it('lo mismo al entrar con Google', () => {
+    cachePreviousSession();
+
+    service.googleLogin({ credential: 'id-token', remember: true }).subscribe();
+    http.expectOne(`${authUrl}/google/`).flush({ access: 'at', refresh: 'rt' });
+
+    expectEverythingToBeFetchedAgain();
   });
 });

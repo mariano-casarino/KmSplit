@@ -145,6 +145,13 @@ describe('AdminComponent (km actuales, M-06)', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#vehicle-km')).not.toBeNull();
   });
+
+  it('el km editable abre el teclado numérico (los km son enteros)', () => {
+    const fixture = render(vehicle({ current_km: 1000, current_km_editable: true }));
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector('#vehicle-km');
+    expect(input?.getAttribute('inputmode')).toBe('numeric');
+  });
 });
 
 describe('AdminComponent (código de invitación, W-04)', () => {

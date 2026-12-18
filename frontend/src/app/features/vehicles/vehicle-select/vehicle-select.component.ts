@@ -175,6 +175,12 @@ leaveWarning = signal<string | null>(null);
         // si abandonamos el grupo en el que estábamos trabajando, volvemos
         // al selector de grupo y limpiamos la elección
         this.groupService.clearActiveGroup();
+        // el último vehículo, si era de este grupo, ya no se puede abrir: sin
+        // descartarlo, el próximo login o la caché mostraban un vehículo ajeno
+        const lastId = this.vehicleService.getLastVehicleId();
+        const lastIsInAnotherGroup = this.allVehicles.some((v) => v.id === lastId && v.group !== group.id);
+        if (!lastIsInAnotherGroup) this.vehicleService.clearLastVehicle();
+        this.vehicleService.clearCache();
         this.router.navigate(['/grupos/selector']);
       },
       error: (err) => {
