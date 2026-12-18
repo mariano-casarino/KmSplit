@@ -51,7 +51,7 @@ class Group(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     # M-13: salió el último integrante y el grupo tenía historial. Se conserva
-    # todo, pero no aparece en ningún listado y nadie se puede unir.
+    # -> todo, pero no aparece en ningún listado y nadie se puede unir.
     archived_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):

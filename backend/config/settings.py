@@ -193,6 +193,8 @@ REST_FRAMEWORK = {
         # verify + confirm del reset, por IP. El límite fuerte es por email
         # (PASSWORD_RESET_MAX_ATTEMPTS); esto frena probar muchos emails.
         "password_reset_check": "30/hour",
+        # unirse a un grupo por código, por usuario (W-04)
+        "group_join": "10/hour",
     },
 }
 

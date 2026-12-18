@@ -146,3 +146,111 @@ describe('AdminComponent (km actuales, M-06)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('#vehicle-km')).not.toBeNull();
   });
 });
+
+describe('AdminComponent (código de invitación, W-04)', () => {
+  let http: HttpTestingController;
+
+  const sofia = {
+    ...group.members[0],
+    id: 2,
+    user: 2,
+    user_name: 'Sofía',
+    user_email: 'sofia@test.com',
+    role: 'member',
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdminComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: { get: (name: string) => (name === 'id' ? '3' : null) } } },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function render(data: typeof group = group) {
+    const fixture = TestBed.createComponent(AdminComponent);
+    fixture.detectChanges();
+    http
+      .expectOne((r) => r.url.endsWith('/auth/me/'))
+      .flush({ id: 1, name: 'Mariano', email: 'mariano@test.com' });
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/vehicles/3/')).flush(vehicle());
+    http.expectOne((r) => r.url.endsWith('/groups/7/')).flush(data);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function text(fixture: ReturnType<typeof render>): string {
+    return fixture.nativeElement.textContent as string;
+  }
+
+  function newCodeButton(fixture: ReturnType<typeof render>): HTMLButtonElement | undefined {
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    return buttons.find((b) => b.textContent?.includes('Generar nuevo código'));
+  }
+
+  it('el dueño genera un código nuevo después de confirmar', () => {
+    const fixture = render();
+
+    newCodeButton(fixture)!.click();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('El código actual va a dejar de funcionar');
+
+    fixture.componentInstance.confirmRegenerateCode();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/groups/7/invite-code/'));
+    req.flush({ ...group, invite_code: 'NUEVO123' });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('NUEVO123');
+    expect(text(fixture)).not.toContain('ABC12345');
+  });
+
+  it('si cancela, no se pide nada', () => {
+    const fixture = render();
+
+    newCodeButton(fixture)!.click();
+    fixture.componentInstance.cancelRegenerateCode();
+
+    http.expectNone((r) => r.url.endsWith('/invite-code/'));
+    expect(text(fixture)).toContain('ABC12345');
+  });
+
+  it('si el back lo rechaza, muestra su mensaje', () => {
+    const fixture = render();
+
+    newCodeButton(fixture)!.click();
+    fixture.componentInstance.confirmRegenerateCode();
+    http
+      .expectOne((r) => r.url.endsWith('/groups/7/invite-code/'))
+      .flush(
+        { detail: 'Solo el dueño o un administrador puede generar un código nuevo.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Solo el dueño o un administrador puede generar un código nuevo.');
+  });
+
+  it('un integrante sin rol de admin no ve el botón', () => {
+    const fixture = render({ ...group, members: [{ ...group.members[0], role: 'member' }] });
+
+    expect(newCodeButton(fixture)).toBeUndefined();
+  });
+
+  it('al sacar a alguien avisa que el código va a cambiar', () => {
+    const fixture = render({ ...group, members: [group.members[0], sofia] });
+
+    fixture.componentInstance.removeMember(sofia as never);
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('El código de invitación va a cambiar');
+  });
+});

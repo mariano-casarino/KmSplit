@@ -4,7 +4,7 @@ from django.core.cache import cache
 from django.db import transaction
 
 from .models import (
-    FuelLoad, GroupMembership, Notification, Settlement, SettlementDetail, Trip, Vehicle,
+    FuelLoad, Group, GroupMembership, Notification, Settlement, SettlementDetail, Trip, Vehicle,
 )
 
 DASHBOARD_CACHE_TTL = 300
@@ -28,6 +28,17 @@ def lock_vehicles(*vehicle_ids):
     ids = sorted({vehicle_id for vehicle_id in vehicle_ids if vehicle_id is not None})
     if ids:
         list(Vehicle.objects.select_for_update().filter(pk__in=ids).order_by("pk").only("pk"))
+
+
+def lock_group(group_id, **conditions):
+    """Bloquea los vehículos del grupo y después la fila del grupo, y
+    devuelve el grupo releído, o None si ya no existe o no cumple
+    `conditions`. Los vehículos van primero, como en toda escritura (M-07); la
+    fila del grupo hace que unirse, salir y cambiar integrantes o el código
+    pasen de a uno aunque el grupo no tenga vehículos. Tiene que llamarse
+    dentro de un transaction.atomic()."""
+    lock_vehicles(*Vehicle.objects.filter(group_id=group_id).values_list("pk", flat=True))
+    return Group.objects.select_for_update().filter(pk=group_id, **conditions).first()
 
 
 def invalidate_vehicle_dashboard(vehicle_id):

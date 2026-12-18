@@ -14,8 +14,10 @@ import pytest
 from django.db import connections
 from rest_framework.test import APIClient
 
-from core import services
-from core.models import FuelLoad, Settlement, SettlementDetail, Trip, Vehicle
+from core import services, views
+from core.models import (
+    FuelLoad, Group, GroupMembership, Settlement, SettlementDetail, Trip, Vehicle,
+)
 from core.serializers import FuelLoadSerializer, TripSerializer, VehicleSerializer
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -283,3 +285,77 @@ def test_changing_the_status_while_a_trip_is_edited(family, vehicle, monkeypatch
     assert settlement.status == "pagado"
     assert settlement.unassigned_km == 20
     assert_consistent(vehicle)
+
+
+# Grupos sin vehículos: no hay vehículo que bloquear, así que unirse, salir y
+# cambiar el código se serializan con la fila del grupo (después de los
+# vehículos, si los hay).
+
+def group_without_vehicles(owner, *members):
+    group = Group.objects.create(name="Sin vehículos", created_by=owner)
+    GroupMembership.objects.create(group=group, user=owner, role="owner")
+    for user in members:
+        GroupMembership.objects.create(group=group, user=user, role="member")
+    return group
+
+
+def join_with(user, code):
+    return lambda: client_for(user).post("/api/groups/join/", {"invite_code": code}, format="json")
+
+
+def leave(user, group):
+    return lambda: client_for(user).post(f"/api/groups/{group.id}/leave/")
+
+
+def test_two_members_leave_a_group_without_vehicles_at_once(make_user, monkeypatch):
+    """Antes cada una veía a la otra como integrante: salían las dos y el
+    grupo quedaba sin nadie, sin borrarse ni archivarse."""
+    lucia = make_user("Lucía", "lucia.sinauto@test.com")
+    sofia = make_user("Sofía", "sofia.sinauto@test.com")
+    group = group_without_vehicles(lucia, sofia)
+    pause_before(monkeypatch, GroupMembership, "save")
+
+    first, second = run_concurrently(leave(lucia, group), leave(sofia, group))
+
+    assert (first.status_code, second.status_code) == (200, 200), (first.data, second.data)
+    assert first.data["detail"] == "Saliste del grupo."
+    assert second.data["detail"] == "Eras el único integrante, así que el grupo se eliminó."
+    assert not Group.objects.filter(pk=group.pk).exists()
+
+
+def test_joining_while_the_last_member_leaves_a_group_without_vehicles(make_user, monkeypatch):
+    """Sofía, sola y sin historial, sale mientras Ana se une con el código.
+    Antes Ana recibía 200 y el grupo se borraba igual, con ella adentro."""
+    sofia = make_user("Sofía", "sofia.sinauto@test.com")
+    ana = make_user("Ana", "ana.sinauto@test.com")
+    group = group_without_vehicles(sofia)
+    pause_after(monkeypatch, views, "_has_history")
+
+    left, joined = run_concurrently(leave(sofia, group), join_with(ana, group.invite_code))
+
+    assert left.status_code == 200, left.data
+    assert left.data["detail"] == "Eras el único integrante, así que el grupo se eliminó."
+    assert joined.status_code == 400, joined.data
+    assert joined.data["invite_code"] == ["Código de invitación inválido"]
+    assert not Group.objects.filter(pk=group.pk).exists()
+    assert not GroupMembership.objects.filter(user=ana).exists()
+
+
+def test_joining_with_the_code_that_is_being_replaced(make_user, monkeypatch):
+    """Sofía genera un código nuevo mientras Ana se une con el anterior.
+    Antes Ana entraba igual; ahora espera y el código viejo ya no sirve."""
+    sofia = make_user("Sofía", "sofia.sinauto@test.com")
+    ana = make_user("Ana", "ana.sinauto@test.com")
+    group = group_without_vehicles(sofia)
+    old_code = group.invite_code
+    pause_after(monkeypatch, Group, "save")
+
+    regenerated, joined = run_concurrently(
+        lambda: client_for(sofia).post(f"/api/groups/{group.id}/invite-code/"),
+        join_with(ana, old_code),
+    )
+
+    assert regenerated.status_code == 200, regenerated.data
+    assert regenerated.data["invite_code"] != old_code
+    assert joined.status_code == 400, joined.data
+    assert not GroupMembership.objects.filter(group=group, user=ana).exists()

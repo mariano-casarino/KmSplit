@@ -1,3 +1,5 @@
+import math
+
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection, models, transaction
@@ -6,9 +8,12 @@ from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, Throttled, ValidationError
+from rest_framework.throttling import UserRateThrottle
 
-from .models import FuelLoad, Group, GroupMembership, Notification, Settlement, Trip, Vehicle
+from .models import (
+    FuelLoad, Group, GroupMembership, Notification, Settlement, Trip, Vehicle, generate_invite_code,
+)
 from .permissions import CanEditFuelLoad, CanEditTrip, CanManageGroup, get_membership
 from .serializers import (
     FuelLoadSerializer,
@@ -27,6 +32,24 @@ class Conflict(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "No se puede completar la operación."
     default_code = "conflict"
+
+
+JOIN_LIMIT_MESSAGE = "Demasiados intentos. Probá de nuevo en un rato."
+
+
+class JoinRateThrottle(UserRateThrottle):
+    """W-04: unirse por código tiene un límite por usuario (cuenta también los
+    códigos inválidos), así no se pueden probar códigos al azar."""
+
+    scope = "group_join"
+
+
+class JoinLimitReached(Throttled):
+    """429 con el mensaje en castellano y el Retry-After de siempre."""
+
+    def __init__(self, wait):
+        super().__init__(detail=JOIN_LIMIT_MESSAGE)
+        self.wait = math.ceil(wait) if wait else None
 
 
 def _has_history(vehicles):
@@ -129,11 +152,21 @@ class GroupViewSet(viewsets.ModelViewSet):
             members__user=self.request.user, members__is_active=True, archived_at__isnull=True,
         ).distinct()
 
+    def get_throttles(self):
+        if self.action == "join":
+            return [JoinRateThrottle()]
+        return super().get_throttles()
+
+    def throttled(self, request, wait):
+        raise JoinLimitReached(wait)
+
     def perform_destroy(self, instance):
         # el permiso ya validó que sea el owner. Primero los vehículos, como
         # toda escritura (M-07); el historial se revisa ya con el bloqueo.
         with transaction.atomic():
-            services.lock_vehicles(*instance.vehicles.values_list("pk", flat=True))
+            instance = services.lock_group(instance.pk)
+            if instance is None:
+                raise NotFound()
             _delete_without_history(
                 instance,
                 instance.vehicles.all(),
@@ -145,19 +178,31 @@ class GroupViewSet(viewsets.ModelViewSet):
         """POST /api/groups/join/  body: {"invite_code": "A3F91B2C"}"""
         serializer = JoinGroupSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        group = serializer.group
 
-        membership, created = GroupMembership.objects.get_or_create(
-            group=group, user=request.user, defaults={"role": "member"}
-        )
-        if not created and not membership.is_active:
-            # ya había sido miembro y fue dado de baja -> lo reactiva como member
-            membership.is_active = True
-            membership.removed_at = None
-            membership.save()
+        with transaction.atomic():
+            # primero los vehículos y después el grupo, como toda escritura
+            # (M-07): una carga que entra al mismo tiempo ve al integrante
+            # nuevo o no, nunca a medias. Si mientras tanto el grupo se borró,
+            # se archivó o cambió el código, ya no se entra.
+            group = services.lock_group(
+                serializer.group.pk,
+                invite_code=serializer.validated_data["invite_code"],
+                archived_at__isnull=True,
+            )
+            if group is None:
+                raise ValidationError({"invite_code": ["Código de invitación inválido"]})
+            membership, created = GroupMembership.objects.get_or_create(
+                group=group, user=request.user, defaults={"role": "member"}
+            )
+            if not created and not membership.is_active:
+                # quien vuelve entra como integrante, tuviera el rol que tuviera (W-04)
+                membership.is_active = True
+                membership.removed_at = None
+                membership.role = "member"
+                membership.save(update_fields=["is_active", "removed_at", "role"])
 
-        for vehicle in group.vehicles.all():
-            services.invalidate_vehicle_dashboard(vehicle.id)
+            for vehicle in group.vehicles.all():
+                services.invalidate_vehicle_dashboard(vehicle.id)
 
         return Response(GroupSerializer(group).data, status=status.HTTP_200_OK)
 
@@ -167,8 +212,12 @@ class GroupViewSet(viewsets.ModelViewSet):
         group = self.get_object()
         with transaction.atomic():
             # primero los vehículos, como toda escritura (M-07): si no, un
-            # borrado en cascada toma viajes y partes antes que el vehículo
-            services.lock_vehicles(*group.vehicles.values_list("pk", flat=True))
+            # borrado en cascada toma viajes y partes antes que el vehículo.
+            # Después la fila del grupo: dos que salen a la vez pasan de a
+            # uno aunque el grupo no tenga vehículos.
+            group = services.lock_group(group.pk, archived_at__isnull=True)
+            if group is None:
+                raise NotFound()
             membership = get_membership(request.user, group)
             if membership is None:
                 return Response(
@@ -196,12 +245,35 @@ class GroupViewSet(viewsets.ModelViewSet):
 
             membership.is_active = False
             membership.removed_at = timezone.now()
-            membership.save(update_fields=["is_active", "removed_at"])
+            membership.role = "member"  # si vuelve, entra como integrante (W-04)
+            membership.save(update_fields=["is_active", "removed_at", "role"])
 
             for vehicle in group.vehicles.all():
                 services.invalidate_vehicle_dashboard(vehicle.id)
 
         return Response({"detail": detail})
+
+    @action(detail=True, methods=["post"], url_path="invite-code")
+    def regenerate_invite_code(self, request, pk=None):
+        """POST /api/groups/{pk}/invite-code/ — el dueño o un admin genera un
+        código nuevo y el anterior deja de servir (W-04)."""
+        group = self.get_object()
+        membership = get_membership(request.user, group)
+        if membership is None or membership.role not in ("owner", "admin"):
+            return Response(
+                {"detail": "Solo el dueño o un administrador puede generar un código nuevo."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        with transaction.atomic():
+            group = services.lock_group(group.pk)
+            if group is None:
+                raise NotFound()
+            group.invite_code = generate_invite_code()
+            group.save(update_fields=["invite_code"])
+            # el dashboard cacheado trae el grupo con el código
+            for vehicle in group.vehicles.all():
+                services.invalidate_vehicle_dashboard(vehicle.id)
+        return Response(GroupSerializer(group).data)
 
     @action(detail=True, methods=["patch"], url_path="members/(?P<user_id>[^/.]+)")
     def update_member(self, request, pk=None, user_id=None):
@@ -213,6 +285,14 @@ class GroupViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        with transaction.atomic():
+            # primero los vehículos y después el grupo, como toda escritura (M-07)
+            group = services.lock_group(group.pk)
+            if group is None:
+                raise NotFound()
+            return self._change_member(request, group, acting_membership, user_id)
+
+    def _change_member(self, request, group, acting_membership, user_id):
         target = GroupMembership.objects.filter(group=group, user_id=user_id, is_active=True).first()
         if target is None:
             return Response({"detail": "Miembro no encontrado"}, status=status.HTTP_404_NOT_FOUND)
@@ -242,6 +322,10 @@ class GroupViewSet(viewsets.ModelViewSet):
                 )
             target.is_active = False
             target.removed_at = timezone.now()
+            target.role = "member"  # si vuelve, entra como integrante
+            # W-04: el código cambia, así no vuelve a entrar con el que tenía
+            group.invite_code = generate_invite_code()
+            group.save(update_fields=["invite_code"])
 
         target.save()
         for vehicle in group.vehicles.all():

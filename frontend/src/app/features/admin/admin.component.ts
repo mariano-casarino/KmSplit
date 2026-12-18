@@ -47,6 +47,10 @@ export class AdminComponent implements OnInit {
   toggleSaved = signal(false);
   toggleError = signal<string | null>(null);
   codeCopied = signal(false);
+  /** Generar un código de invitación nuevo (W-04): diálogo, en curso y error. */
+  regenerateDialog = signal(false);
+  regeneratingCode = signal(false);
+  codeError = signal<string | null>(null);
   memberActionError = signal<string | null>(null);
   savingVehicle = signal(false);
   vehicleSaved = signal(false);
@@ -247,6 +251,35 @@ loadingProfile = signal(false);
     navigator.clipboard?.writeText(code);
     this.codeCopied.set(true);
     setTimeout(() => this.codeCopied.set(false), 2000);
+  }
+
+  requestRegenerateCode(): void {
+    this.codeError.set(null);
+    this.regenerateDialog.set(true);
+  }
+
+  cancelRegenerateCode(): void {
+    this.regenerateDialog.set(false);
+  }
+
+  confirmRegenerateCode(): void {
+    const group = this.group();
+    if (!group) return;
+
+    this.regenerateDialog.set(false);
+    this.regeneratingCode.set(true);
+    this.codeError.set(null);
+
+    this.groupService.regenerateInviteCode(group.id).subscribe({
+      next: (updated) => {
+        this.group.set(updated);
+        this.regeneratingCode.set(false);
+      },
+      error: (err) => {
+        this.regeneratingCode.set(false);
+        this.codeError.set(err.error?.detail ?? 'No pudimos generar un código nuevo.');
+      },
+    });
   }
 
   canModify(member: GroupMembership): boolean {
