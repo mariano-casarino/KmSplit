@@ -108,6 +108,11 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Formato antes que los tests: tarda segundos. La configuración está en
+      # frontend/.prettierrc.
+      - name: Formato (prettier --check)
+        run: npm run format:check
+
       - name: Correr tests
         run: npm test
 
