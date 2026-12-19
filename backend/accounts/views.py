@@ -8,6 +8,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
+from google.auth.transport import requests
+from google.oauth2 import id_token
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -17,11 +19,9 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from google.auth.transport import requests
-from google.oauth2 import id_token
-
 from core.emails import password_reset_email, welcome_email
 from core.mail import send_templated_email
+
 from .models import PasswordReset, User
 from .serializers import (
     ChangePasswordSerializer,

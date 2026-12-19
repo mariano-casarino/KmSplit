@@ -21,7 +21,6 @@ import binascii
 import io
 
 from django.core.management.base import BaseCommand
-
 from PIL import Image, ImageOps
 
 # mismo criterio que IMAGE_PRESETS del frontend

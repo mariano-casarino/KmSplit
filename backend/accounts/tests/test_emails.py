@@ -1,11 +1,12 @@
 """Mails de la app: bienvenida al registrarse y formato del código de reset."""
 
+from unittest import mock
+
 import pytest
 from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APIClient
-from unittest import mock
 
 import accounts.views as accounts_views
 from accounts.models import PasswordReset, User

@@ -16,7 +16,13 @@ from rest_framework.test import APIClient
 
 from core import services
 from core.models import Settlement, SettlementDetail, Trip
-from core.tests.test_km_ranges import assert_one_row_at_a_time, assert_parts_add_up, client_for, post_fuel_load, post_trip
+from core.tests.test_km_ranges import (
+    assert_one_row_at_a_time,
+    assert_parts_add_up,
+    client_for,
+    post_fuel_load,
+    post_trip,
+)
 
 pytestmark = pytest.mark.django_db
 

@@ -7,12 +7,26 @@ from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+    Throttled,
+    ValidationError,
+)
 from rest_framework.response import Response
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied, Throttled, ValidationError
 from rest_framework.throttling import UserRateThrottle
 
+from . import services
 from .models import (
-    FuelLoad, Group, GroupMembership, Notification, Settlement, Trip, Vehicle, generate_invite_code,
+    FuelLoad,
+    Group,
+    GroupMembership,
+    Notification,
+    Settlement,
+    Trip,
+    Vehicle,
+    generate_invite_code,
 )
 from .permissions import CanEditFuelLoad, CanEditTrip, CanManageGroup, get_membership
 from .serializers import (
@@ -25,7 +39,6 @@ from .serializers import (
     TripSerializer,
     VehicleSerializer,
 )
-from . import services
 
 
 class Conflict(APIException):

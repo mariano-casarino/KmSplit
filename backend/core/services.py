@@ -4,7 +4,14 @@ from django.core.cache import cache
 from django.db import transaction
 
 from .models import (
-    FuelLoad, Group, GroupMembership, Notification, Settlement, SettlementDetail, Trip, Vehicle,
+    FuelLoad,
+    Group,
+    GroupMembership,
+    Notification,
+    Settlement,
+    SettlementDetail,
+    Trip,
+    Vehicle,
 )
 
 DASHBOARD_CACHE_TTL = 300

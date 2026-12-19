@@ -14,7 +14,15 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from core import services
-from core.models import FuelLoad, Group, GroupMembership, Settlement, SettlementDetail, Trip, Vehicle
+from core.models import (
+    FuelLoad,
+    Group,
+    GroupMembership,
+    Settlement,
+    SettlementDetail,
+    Trip,
+    Vehicle,
+)
 
 pytestmark = pytest.mark.django_db
 

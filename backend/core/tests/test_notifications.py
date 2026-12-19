@@ -118,8 +118,9 @@ class TestNotificationAPI:
         assert response.data == {"count": 2}
 
     def test_list_only_returns_own_notifications_ordered_by_newest(self, family, vehicle):
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         old = self._notification(family["owner"], family["member"])
         Notification.objects.filter(pk=old.pk).update(
@@ -135,8 +136,9 @@ class TestNotificationAPI:
         assert ids == [new.id, old.id]
 
     def test_list_paginates_with_limit_and_offset(self, family, vehicle):
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         ids = []
         # de la más nueva a la más vieja

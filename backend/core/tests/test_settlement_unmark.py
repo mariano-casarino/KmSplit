@@ -5,7 +5,8 @@ $1.000, tildar y destildar la dejaba debiendo $6.500. En una devolución se
 perdía el "hay que devolverle $X". Ahora, al tildar se guarda cómo estaba la
 parte y al destildar se restaura.
 """
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 
 import pytest

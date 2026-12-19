@@ -29,7 +29,7 @@ def test_dashboard_invalidate_on_trip_create(family, vehicle):
     assert cache.get(key) is not None
 
     client.post(
-        f"/api/trips/",
+        "/api/trips/",
         {
             "vehicle": vehicle.id,
             "trip_date": "2026-09-01",

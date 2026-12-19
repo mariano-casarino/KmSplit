@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import PasswordReset, User
+from accounts.models import PasswordReset
 
 pytestmark = pytest.mark.django_db
 
