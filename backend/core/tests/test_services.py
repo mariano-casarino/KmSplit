@@ -11,7 +11,11 @@ pytestmark = pytest.mark.django_db
 
 def _create_trip(vehicle, user, date, start_km, end_km):
     trip = Trip.objects.create(
-        vehicle=vehicle, user=user, trip_date=date, start_km=start_km, end_km=end_km,
+        vehicle=vehicle,
+        user=user,
+        trip_date=date,
+        start_km=start_km,
+        end_km=end_km,
     )
     services.assign_and_recalculate_trip(trip)
     return trip
@@ -19,8 +23,11 @@ def _create_trip(vehicle, user, date, start_km, end_km):
 
 def _create_fuel_load_and_settle(vehicle, user, date, odometer_km, amount):
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=user, load_date=date,
-        odometer_km=odometer_km, amount=amount,
+        vehicle=vehicle,
+        loaded_by=user,
+        load_date=date,
+        odometer_km=odometer_km,
+        amount=amount,
     )
     return services.create_settlement_for_fuel_load(fuel_load)
 
@@ -29,8 +36,8 @@ class TestSettlementMath:
     def test_no_unassigned_km_when_trips_cover_full_period(self, family, vehicle):
         owner, admin, member = family["owner"], family["admin"], family["member"]
 
-        _create_trip(vehicle, owner, "2026-07-01", 1000, 1040)   # 40 km
-        _create_trip(vehicle, admin, "2026-07-02", 1040, 1090)   # 50 km
+        _create_trip(vehicle, owner, "2026-07-01", 1000, 1040)  # 40 km
+        _create_trip(vehicle, admin, "2026-07-02", 1040, 1090)  # 50 km
         _create_trip(vehicle, member, "2026-07-03", 1090, 1100)  # 10 km
 
         settlement = _create_fuel_load_and_settle(

@@ -55,8 +55,13 @@ def add_fuel_load(family, vehicle):
     explotar el borrado con ProtectedError)."""
     response = auth_client(family["owner"]).post(
         "/api/fuel-loads/",
-        {"vehicle": vehicle.id, "load_date": "2026-12-02", "odometer_km": 1100,
-         "amount": 5000, "liters": 30},
+        {
+            "vehicle": vehicle.id,
+            "load_date": "2026-12-02",
+            "odometer_km": 1100,
+            "amount": 5000,
+            "liters": 30,
+        },
         format="json",
     )
     assert response.status_code == 201, response.data

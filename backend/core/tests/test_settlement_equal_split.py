@@ -5,6 +5,7 @@ sin viajes, todos quedaban en $0 y el que cargó absorbía todo sin ningún avis
 Ahora se reparten en partes iguales entre los integrantes (D4 A), y la
 liquidación lo marca para que el front muestre la nota.
 """
+
 from decimal import Decimal
 
 import pytest
@@ -26,7 +27,11 @@ def drivers_only(vehicle):
 
 def create_trip(vehicle, user, start_km, end_km):
     trip = Trip.objects.create(
-        vehicle=vehicle, user=user, trip_date="2026-07-01", start_km=start_km, end_km=end_km,
+        vehicle=vehicle,
+        user=user,
+        trip_date="2026-07-01",
+        start_km=start_km,
+        end_km=end_km,
     )
     services.assign_and_recalculate_trip(trip)
     return trip
@@ -34,8 +39,11 @@ def create_trip(vehicle, user, start_km, end_km):
 
 def settle(vehicle, user, odometer_km, amount):
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=user, load_date="2026-07-10",
-        odometer_km=odometer_km, amount=Decimal(amount),
+        vehicle=vehicle,
+        loaded_by=user,
+        load_date="2026-07-10",
+        odometer_km=odometer_km,
+        amount=Decimal(amount),
     )
     return services.create_settlement_for_fuel_load(fuel_load)
 
@@ -55,7 +63,8 @@ def test_nobody_drove_splits_in_equal_parts(family, drivers_only):
     settlement = settle(drivers_only, owner, 1100, "50000.00")
 
     assert amounts(settlement) == {
-        owner.id: Decimal("16666.67"), admin.id: Decimal("16666.67"),
+        owner.id: Decimal("16666.67"),
+        admin.id: Decimal("16666.67"),
         member.id: Decimal("16666.66"),
     }
     assert equal_split(settlement) is True
@@ -74,7 +83,8 @@ def test_only_a_former_member_drove(family, drivers_only):
     settlement = settle(drivers_only, owner, 1100, "10000.00")
 
     assert amounts(settlement) == {
-        owner.id: Decimal("3500.00"), admin.id: Decimal("3500.00"),
+        owner.id: Decimal("3500.00"),
+        admin.id: Decimal("3500.00"),
         member.id: Decimal("3000.00"),
     }
     assert equal_split(settlement) is True
@@ -88,7 +98,9 @@ def test_when_a_member_drove_the_rule_is_unchanged(family, drivers_only):
     settlement = settle(drivers_only, owner, 1100, "10000.00")
 
     assert amounts(settlement) == {
-        owner.id: Decimal("0.00"), admin.id: Decimal("10000.00"), member.id: Decimal("0.00"),
+        owner.id: Decimal("0.00"),
+        admin.id: Decimal("10000.00"),
+        member.id: Decimal("0.00"),
     }
     assert equal_split(settlement) is False
     assert_parts_sum_total(settlement)

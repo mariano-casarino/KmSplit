@@ -1,4 +1,3 @@
-
 import pytest
 from rest_framework.test import APIClient
 
@@ -16,16 +15,25 @@ def auth_client(user):
 class TestVehiclePermissions:
     def test_member_cannot_create_vehicle(self, family):
         client = auth_client(family["member"])
-        response = client.post("/api/vehicles/", {
-            "group": family["group"].id, "name": "Auto no autorizado",
-        })
+        response = client.post(
+            "/api/vehicles/",
+            {
+                "group": family["group"].id,
+                "name": "Auto no autorizado",
+            },
+        )
         assert response.status_code == 403
 
     def test_admin_can_create_vehicle(self, family):
         client = auth_client(family["admin"])
-        response = client.post("/api/vehicles/", {
-            "group": family["group"].id, "name": "Auto de la oficina", "current_km": 500,
-        })
+        response = client.post(
+            "/api/vehicles/",
+            {
+                "group": family["group"].id,
+                "name": "Auto de la oficina",
+                "current_km": 500,
+            },
+        )
         assert response.status_code == 201
 
     def test_member_cannot_update_vehicle(self, family, vehicle):
@@ -49,8 +57,11 @@ class TestVehiclePermissions:
 class TestTripPermissions:
     def test_member_cannot_edit_others_trip(self, family, vehicle):
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1010,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1010,
         )
         client = auth_client(family["member"])
         response = client.patch(f"/api/trips/{trip.id}/", {"end_km": 1020})
@@ -58,8 +69,11 @@ class TestTripPermissions:
 
     def test_admin_can_edit_others_trip(self, family, vehicle):
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1010,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1010,
         )
         client = auth_client(family["admin"])
         response = client.patch(f"/api/trips/{trip.id}/", {"end_km": 1020})
@@ -67,8 +81,11 @@ class TestTripPermissions:
 
     def test_member_can_edit_own_trip(self, family, vehicle):
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["member"], trip_date="2026-07-01",
-            start_km=1000, end_km=1010,
+            vehicle=vehicle,
+            user=family["member"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1010,
         )
         client = auth_client(family["member"])
         response = client.patch(f"/api/trips/{trip.id}/", {"end_km": 1020})
@@ -76,8 +93,11 @@ class TestTripPermissions:
 
     def test_member_cannot_delete_others_trip(self, family, vehicle):
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1010,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1010,
         )
         response = auth_client(family["member"]).delete(f"/api/trips/{trip.id}/")
         assert response.status_code == 403
@@ -85,8 +105,11 @@ class TestTripPermissions:
 
     def test_admin_can_delete_others_trip(self, family, vehicle):
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1010,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1010,
         )
         response = auth_client(family["admin"]).delete(f"/api/trips/{trip.id}/")
         assert response.status_code == 204
@@ -94,8 +117,11 @@ class TestTripPermissions:
 
     def test_member_can_delete_own_trip(self, family, vehicle):
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["member"], trip_date="2026-07-01",
-            start_km=1000, end_km=1010,
+            vehicle=vehicle,
+            user=family["member"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1010,
         )
         response = auth_client(family["member"]).delete(f"/api/trips/{trip.id}/")
         assert response.status_code == 204
@@ -103,23 +129,36 @@ class TestTripPermissions:
 
     def test_overlapping_trip_is_rejected(self, family, vehicle):
         Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1050,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1050,
         )
         client = auth_client(family["admin"])
-        response = client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-01",
-            "start_km": 1030, "end_km": 1070,
-        })
+        response = client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-01",
+                "start_km": 1030,
+                "end_km": 1070,
+            },
+        )
         assert response.status_code == 400
         assert "superponen" in str(response.data)
 
     def test_end_km_must_be_greater_than_start_km(self, family, vehicle):
         client = auth_client(family["owner"])
-        response = client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-01",
-            "start_km": 1050, "end_km": 1000,
-        })
+        response = client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-01",
+                "start_km": 1050,
+                "end_km": 1000,
+            },
+        )
         assert response.status_code == 400
 
 
@@ -142,7 +181,7 @@ class TestGroupRoles:
         assert response.status_code == 403
 
     def test_admin_can_promote_member_to_admin(self, family):
-        client = auth_client(family["admin"])  
+        client = auth_client(family["admin"])
         response = client.patch(
             f"/api/groups/{family['group'].id}/members/{family['member'].id}/",
             {"role": "admin"},
@@ -184,17 +223,26 @@ class TestGroupRoles:
         )
         assert response.status_code == 403
 
+
 class TestFuelLoadTriggersSettlement:
     def test_creating_fuel_load_via_api_creates_settlement(self, family, vehicle):
         Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1050,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1050,
         )
         client = auth_client(family["owner"])
-        response = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        response = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         assert response.status_code == 201
 
         settlements = client.get(f"/api/settlements/?vehicle={vehicle.id}")
@@ -205,28 +253,43 @@ class TestFuelLoadTriggersSettlement:
     def test_fuel_load_odometer_cannot_be_lower_than_checkpoint(self, family, vehicle):
         # vehicle.current_km = 1000 (fixture); intentar cargar con 300 km da 400
         client = auth_client(family["owner"])
-        response = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 300, "amount": "5000.00",
-        })
+        response = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 300,
+                "amount": "5000.00",
+            },
+        )
         assert response.status_code == 400
         assert "odometer_km" in response.data
         assert "mayor" in response.data["odometer_km"][0]
 
     def test_fuel_load_odometer_must_be_greater_than_checkpoint(self, family, vehicle):
         client = auth_client(family["owner"])
-        response = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1000, "amount": "5000.00",  # == fixture current_km
-        })
+        response = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1000,
+                "amount": "5000.00",  # == fixture current_km
+            },
+        )
         assert response.status_code == 400
 
     def test_owner_can_edit_last_fuel_load(self, family, vehicle):
         client = auth_client(family["owner"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         fuel_load_id = created.data["id"]
 
         response = client.patch(f"/api/fuel-loads/{fuel_load_id}/", {"amount": "6000.00"})
@@ -239,10 +302,15 @@ class TestFuelLoadTriggersSettlement:
 
     def test_member_cannot_edit_fuel_load(self, family, vehicle):
         client = auth_client(family["owner"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         fuel_load_id = created.data["id"]
 
         response = auth_client(family["member"]).patch(
@@ -254,16 +322,25 @@ class TestFuelLoadTriggersSettlement:
         """Al editar la última carga se permite mantener el mismo km del odómetro
         (se compara contra el inicio de su liquidación, no contra current_km)."""
         client = auth_client(family["owner"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         fuel_load_id = created.data["id"]
 
         # PATCH enviando el mismo odómetro (1100 == current_km) => debe pasar
-        response = client.patch(f"/api/fuel-loads/{fuel_load_id}/", {
-            "odometer_km": 1100, "amount": "6000.00",
-        })
+        response = client.patch(
+            f"/api/fuel-loads/{fuel_load_id}/",
+            {
+                "odometer_km": 1100,
+                "amount": "6000.00",
+            },
+        )
         assert response.status_code == 200
         assert response.data["odometer_km"] == 1100
 
@@ -271,10 +348,15 @@ class TestFuelLoadTriggersSettlement:
         """Editar la fecha de la carga tiene que quedar guardada (y reflejada
         en el GET following y en la liquidación)."""
         client = auth_client(family["owner"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         fuel_load_id = created.data["id"]
         assert created.data["load_date"] == "2026-07-02"
 
@@ -295,10 +377,15 @@ class TestFuelLoadTriggersSettlement:
     def test_edit_last_fuel_load_rejects_below_period_start(self, family, vehicle):
         """No se puede bajar el odómetro por debajo del inicio de la liquidación."""
         client = auth_client(family["owner"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         fuel_load_id = created.data["id"]
 
         # period_start == 1000 (fixture current_km); bajar a 900 => rechazado
@@ -309,14 +396,24 @@ class TestFuelLoadTriggersSettlement:
 
     def test_cannot_edit_a_none_last_fuel_load(self, family, vehicle):
         client = auth_client(family["owner"])
-        first = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
-        second = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-03",
-            "odometer_km": 1200, "amount": "6000.00",
-        })
+        first = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
+        second = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-03",
+                "odometer_km": 1200,
+                "amount": "6000.00",
+            },
+        )
 
         # editar la primera (ya no es la última) => prohibido
         response = client.patch(f"/api/fuel-loads/{first.data['id']}/", {"amount": "9999.00"})
@@ -329,14 +426,24 @@ class TestFuelLoadTriggersSettlement:
 
     def test_owner_can_delete_last_fuel_load_and_rolls_back_km(self, family, vehicle):
         client = auth_client(family["owner"])
-        client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-03",
-            "odometer_km": 1200, "amount": "6000.00",
-        })
-        last = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-04",
-            "odometer_km": 1300, "amount": "7000.00",
-        })
+        client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-03",
+                "odometer_km": 1200,
+                "amount": "6000.00",
+            },
+        )
+        last = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-04",
+                "odometer_km": 1300,
+                "amount": "7000.00",
+            },
+        )
         last_id = last.data["id"]
 
         # tras dos cargas, quedaron dos liquidaciones
@@ -354,13 +461,16 @@ class TestFuelLoadTriggersSettlement:
 
     def test_member_cannot_delete_fuel_load(self, family, vehicle):
         client = auth_client(family["owner"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
-        response = auth_client(family["member"]).delete(
-            f"/api/fuel-loads/{created.data['id']}/"
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
         )
+        response = auth_client(family["member"]).delete(f"/api/fuel-loads/{created.data['id']}/")
         assert response.status_code in (403, 404)
 
 
@@ -368,13 +478,21 @@ class TestDeleteTripRecalculatesSettlements:
     def test_deleting_trip_rolls_its_km_back_to_unassigned(self, family, vehicle):
         client = auth_client(family["owner"])
         trip = Trip.objects.create(
-            vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-            start_km=1000, end_km=1050,
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1050,
         )
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "5000.00",
-        })
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "5000.00",
+            },
+        )
         assert created.status_code == 201
 
         # el período 1000→1100 tiene 50 km sin asignar (el viaje cubre los otros 50)

@@ -14,9 +14,7 @@ def authed_client(test_user):
     """Cliente con sesión iniciada: access token en el header (JWT) + cookie
     httpOnly del refresh (como el frontend real)."""
     client = APIClient()
-    login = client.post(
-        "/api/auth/login/", {"email": test_user.email, "password": "testpass123"}
-    )
+    login = client.post("/api/auth/login/", {"email": test_user.email, "password": "testpass123"})
     assert login.status_code == 200
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
     return client

@@ -6,6 +6,7 @@ mismas claves que los errores de validación, así los formularios del front lo
 muestran sin cambios: el de viajes lee `non_field_errors` y el de cargas,
 `odometer_km`.
 """
+
 import logging
 
 from django.db import IntegrityError
@@ -41,10 +42,12 @@ def api_exception_handler(exc, context):
         view = context.get("view")
         logger.warning(
             "IntegrityError en %s (restricción %s)",
-            type(view).__name__ if view is not None else "?", constraint or "desconocida",
+            type(view).__name__ if view is not None else "?",
+            constraint or "desconocida",
         )
         set_rollback()
         return Response(
-            CONSTRAINT_ERRORS.get(constraint, GENERIC_CONFLICT), status=status.HTTP_409_CONFLICT,
+            CONSTRAINT_ERRORS.get(constraint, GENERIC_CONFLICT),
+            status=status.HTTP_409_CONFLICT,
         )
     return exception_handler(exc, context)

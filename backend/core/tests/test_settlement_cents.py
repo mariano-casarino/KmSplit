@@ -6,6 +6,7 @@ redondea hacia abajo y los centavos que faltan van a quien tenga el resto más
 grande. Si empatan, primero el que cargó y después por id de usuario. Lo mismo
 para los porcentajes (suman 100,00) y para los km sin registrar.
 """
+
 import random
 from datetime import date, timedelta
 from decimal import Decimal
@@ -26,8 +27,11 @@ User = get_user_model()
 
 def settle(vehicle, user, odometer_km, amount):
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=user, load_date="2026-07-10",
-        odometer_km=odometer_km, amount=Decimal(amount),
+        vehicle=vehicle,
+        loaded_by=user,
+        load_date="2026-07-10",
+        odometer_km=odometer_km,
+        amount=Decimal(amount),
     )
     return services.create_settlement_for_fuel_load(fuel_load)
 
@@ -45,13 +49,19 @@ class TestEqualSplit:
         settlement = settle(vehicle, owner, 1100, "200.00")
 
         assert by_user(settlement, "amount_owed") == {
-            owner.id: Decimal("66.67"), admin.id: Decimal("66.67"), member.id: Decimal("66.66"),
+            owner.id: Decimal("66.67"),
+            admin.id: Decimal("66.67"),
+            member.id: Decimal("66.66"),
         }
         assert by_user(settlement, "percentage") == {
-            owner.id: Decimal("33.34"), admin.id: Decimal("33.33"), member.id: Decimal("33.33"),
+            owner.id: Decimal("33.34"),
+            admin.id: Decimal("33.33"),
+            member.id: Decimal("33.33"),
         }
         assert by_user(settlement, "unassigned_km_share") == {
-            owner.id: Decimal("33.34"), admin.id: Decimal("33.33"), member.id: Decimal("33.33"),
+            owner.id: Decimal("33.34"),
+            admin.id: Decimal("33.33"),
+            member.id: Decimal("33.33"),
         }
         assert_parts_sum_total(settlement)
 
@@ -61,7 +71,9 @@ class TestEqualSplit:
         settlement = settle(vehicle, member, 1100, "200.00")
 
         assert by_user(settlement, "amount_owed") == {
-            owner.id: Decimal("66.67"), admin.id: Decimal("66.66"), member.id: Decimal("66.67"),
+            owner.id: Decimal("66.67"),
+            admin.id: Decimal("66.66"),
+            member.id: Decimal("66.67"),
         }
         assert by_user(settlement, "percentage")[member.id] == Decimal("33.34")
         assert_parts_sum_total(settlement)
@@ -72,7 +84,9 @@ class TestEqualSplit:
         settlement = settle(vehicle, owner, 1100, "100.00")
 
         assert by_user(settlement, "amount_owed") == {
-            owner.id: Decimal("33.34"), admin.id: Decimal("33.33"), member.id: Decimal("33.33"),
+            owner.id: Decimal("33.34"),
+            admin.id: Decimal("33.33"),
+            member.id: Decimal("33.33"),
         }
         assert_parts_sum_total(settlement)
 
@@ -83,7 +97,9 @@ class TestEqualSplit:
         settlement = settle(vehicle, owner, 1100, "0.01")
 
         assert by_user(settlement, "amount_owed") == {
-            owner.id: Decimal("0.01"), admin.id: Decimal("0.00"), member.id: Decimal("0.00"),
+            owner.id: Decimal("0.01"),
+            admin.id: Decimal("0.00"),
+            member.id: Decimal("0.00"),
         }
         assert_parts_sum_total(settlement)
 
@@ -96,28 +112,43 @@ class TestLargestRemainder:
         owner, admin, member = family["owner"], family["admin"], family["member"]
         for user, start, end in ((owner, 1000, 1002), (admin, 1002, 1003)):
             trip = Trip.objects.create(
-                vehicle=vehicle, user=user, trip_date="2026-07-01", start_km=start, end_km=end,
+                vehicle=vehicle,
+                user=user,
+                trip_date="2026-07-01",
+                start_km=start,
+                end_km=end,
             )
             services.assign_and_recalculate_trip(trip)
 
         settlement = settle(vehicle, member, 1003, "100.00")
 
         assert by_user(settlement, "amount_owed") == {
-            owner.id: Decimal("66.67"), admin.id: Decimal("33.33"), member.id: Decimal("0.00"),
+            owner.id: Decimal("66.67"),
+            admin.id: Decimal("33.33"),
+            member.id: Decimal("0.00"),
         }
         assert by_user(settlement, "percentage") == {
-            owner.id: Decimal("66.67"), admin.id: Decimal("33.33"), member.id: Decimal("0.00"),
+            owner.id: Decimal("66.67"),
+            admin.id: Decimal("33.33"),
+            member.id: Decimal("0.00"),
         }
         assert_parts_sum_total(settlement)
 
 
 def random_amount(rng):
-    return Decimal(rng.choice([
-        rng.randint(1, 99),                     # centavos
-        rng.randint(100, 99_999),               # hasta $999,99
-        rng.randint(100_000, 9_999_999),        # hasta $99.999,99
-        rng.choice([10_000, 20_000, 6_001_700]),
-    ])) / 100
+    return (
+        Decimal(
+            rng.choice(
+                [
+                    rng.randint(1, 99),  # centavos
+                    rng.randint(100, 99_999),  # hasta $999,99
+                    rng.randint(100_000, 9_999_999),  # hasta $99.999,99
+                    rng.choice([10_000, 20_000, 6_001_700]),
+                ]
+            )
+        )
+        / 100
+    )
 
 
 def build_history(rng, index):
@@ -133,7 +164,9 @@ def build_history(rng, index):
     for k, user in enumerate(users):
         GroupMembership.objects.create(group=group, user=user, role="owner" if k == 0 else "member")
     vehicle = Vehicle.objects.create(
-        group=group, name=f"Auto {index}", current_km=1000,
+        group=group,
+        name=f"Auto {index}",
+        current_km=1000,
         split_unassigned_km_all_members=rng.random() < 0.5,
     )
 
@@ -142,7 +175,8 @@ def build_history(rng, index):
         day += timedelta(days=1)
         active = list(
             GroupMembership.objects.filter(group=group, is_active=True)
-            .select_related("user").order_by("id")
+            .select_related("user")
+            .order_by("id")
         )
         event = rng.random()
         if event < 0.45:
@@ -153,8 +187,11 @@ def build_history(rng, index):
             start = cursor + rng.choice([0, 0, 0, rng.randint(1, 40)])
             end = start + rng.randint(1, 120)
             trip = Trip.objects.create(
-                vehicle=vehicle, user=rng.choice(active).user, trip_date=day,
-                start_km=start, end_km=end,
+                vehicle=vehicle,
+                user=rng.choice(active).user,
+                trip_date=day,
+                start_km=start,
+                end_km=end,
             )
             services.assign_and_recalculate_trip(trip)
             cursor = end
@@ -167,8 +204,11 @@ def build_history(rng, index):
                 if inside.end_km - inside.start_km > 1:
                     odometer = rng.randint(inside.start_km + 1, inside.end_km - 1)
             fuel_load = FuelLoad.objects.create(
-                vehicle=vehicle, loaded_by=rng.choice(active).user, load_date=day,
-                odometer_km=odometer, amount=random_amount(rng),
+                vehicle=vehicle,
+                loaded_by=rng.choice(active).user,
+                load_date=day,
+                odometer_km=odometer,
+                amount=random_amount(rng),
             )
             services.create_settlement_for_fuel_load(fuel_load)
             cursor = max(cursor, odometer)
@@ -182,8 +222,11 @@ def build_history(rng, index):
             if Trip.objects.filter(vehicle=vehicle, start_km__lt=end, end_km__gt=start).exists():
                 continue
             trip = Trip.objects.create(
-                vehicle=vehicle, user=rng.choice(active).user, trip_date=day,
-                start_km=start, end_km=end,
+                vehicle=vehicle,
+                user=rng.choice(active).user,
+                trip_date=day,
+                start_km=start,
+                end_km=end,
             )
             services.assign_and_recalculate_trip(trip)
         elif event < 0.78 and len(active) > 1:
@@ -193,7 +236,8 @@ def build_history(rng, index):
         elif event < 0.83:
             extra += 1
             newcomer = User.objects.create_user(
-                email=f"r{index}_n{extra}@test.com", name=f"R{index}_n{extra}",
+                email=f"r{index}_n{extra}@test.com",
+                name=f"R{index}_n{extra}",
             )
             GroupMembership.objects.create(group=group, user=newcomer)
         elif event < 0.93:
@@ -202,7 +246,9 @@ def build_history(rng, index):
                 trip = rng.choice(trips)
                 end = trip.start_km + rng.randint(1, 120)
                 clash = Trip.objects.filter(
-                    vehicle=vehicle, start_km__lt=end, end_km__gt=trip.start_km,
+                    vehicle=vehicle,
+                    start_km__lt=end,
+                    end_km__gt=trip.start_km,
                 ).exclude(pk=trip.pk)
                 if not clash.exists():
                     trip.end_km = end

@@ -6,6 +6,7 @@
 3. La restricción no es diferible: ninguna operación puede cambiar los km de
    varias filas a la vez, porque un estado intermedio podría chocar.
 """
+
 import re
 
 import pytest
@@ -25,21 +26,36 @@ def client_for(user):
 
 
 def post_trip(client, vehicle, start_km, end_km):
-    return client.post("/api/trips/", {
-        "vehicle": vehicle.id, "trip_date": "2026-07-01", "start_km": start_km, "end_km": end_km,
-    }, format="json")
+    return client.post(
+        "/api/trips/",
+        {
+            "vehicle": vehicle.id,
+            "trip_date": "2026-07-01",
+            "start_km": start_km,
+            "end_km": end_km,
+        },
+        format="json",
+    )
 
 
 def post_fuel_load(client, vehicle, odometer_km, amount="10000.00"):
-    return client.post("/api/fuel-loads/", {
-        "vehicle": vehicle.id, "load_date": "2026-07-10", "odometer_km": odometer_km,
-        "amount": amount, "liters": "20.00",
-    }, format="json")
+    return client.post(
+        "/api/fuel-loads/",
+        {
+            "vehicle": vehicle.id,
+            "load_date": "2026-07-10",
+            "odometer_km": odometer_km,
+            "amount": amount,
+            "liters": "20.00",
+        },
+        format="json",
+    )
 
 
 def writes_to(queries, table):
     return [
-        q["sql"] for q in queries
+        q["sql"]
+        for q in queries
         if q["sql"].startswith(("INSERT", "UPDATE", "DELETE")) and f'"{table}"' in q["sql"]
     ]
 
@@ -83,15 +99,30 @@ def assert_parts_add_up(vehicle):
 class TestReversedRangesNeverReachTheDatabase:
     def test_the_database_alone_would_answer_with_a_data_error(self, family, vehicle):
         """Por eso la API los tiene que frenar antes: un DataError sería un 500."""
-        trip = Trip.objects.create(vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-                                   start_km=1000, end_km=1050)
+        trip = Trip.objects.create(
+            vehicle=vehicle,
+            user=family["owner"],
+            trip_date="2026-07-01",
+            start_km=1000,
+            end_km=1050,
+        )
         with pytest.raises(DataError), transaction.atomic():
             Trip.objects.filter(pk=trip.pk).update(start_km=1050, end_km=1000)
 
-        fuel_load = FuelLoad.objects.create(vehicle=vehicle, loaded_by=family["owner"],
-                                            load_date="2026-07-10", odometer_km=1100, amount=1000)
-        settlement = Settlement.objects.create(vehicle=vehicle, fuel_load=fuel_load, period_start_km=1000,
-                                               period_end_km=1100, total_amount=1000)
+        fuel_load = FuelLoad.objects.create(
+            vehicle=vehicle,
+            loaded_by=family["owner"],
+            load_date="2026-07-10",
+            odometer_km=1100,
+            amount=1000,
+        )
+        settlement = Settlement.objects.create(
+            vehicle=vehicle,
+            fuel_load=fuel_load,
+            period_start_km=1000,
+            period_end_km=1100,
+            total_amount=1000,
+        )
         with pytest.raises(DataError), transaction.atomic():
             Settlement.objects.filter(pk=settlement.pk).update(period_start_km=1200)
 
@@ -137,8 +168,9 @@ class TestReversedRangesNeverReachTheDatabase:
         fuel_load_id = post_fuel_load(client, vehicle, 1100).data["id"]
 
         with CaptureQueriesContext(connection) as ctx:
-            response = client.patch(f"/api/fuel-loads/{fuel_load_id}/", {"odometer_km": odometer_km},
-                                    format="json")
+            response = client.patch(
+                f"/api/fuel-loads/{fuel_load_id}/", {"odometer_km": odometer_km}, format="json"
+            )
 
         assert response.status_code == 400
         assert "inicio de esta liquidación (1000 km)" in response.data["odometer_km"][0]
@@ -164,9 +196,16 @@ class TestKmColumnsAreNeverNull:
         assert {row[2] for row in rows} == {"NO"}
 
     def test_the_api_requires_them(self, family, vehicle):
-        response = client_for(family["owner"]).post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-01", "start_km": 1000, "end_km": None,
-        }, format="json")
+        response = client_for(family["owner"]).post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-01",
+                "start_km": 1000,
+                "end_km": None,
+            },
+            format="json",
+        )
 
         assert response.status_code == 400
         assert "end_km" in response.data
@@ -187,8 +226,9 @@ class TestFlowsThatTouchSeveralRows:
 
         with CaptureQueriesContext(connection) as ctx:
             for odometer_km in (1250, 1101, 1200):
-                response = owner.patch(f"/api/fuel-loads/{last_id}/", {"odometer_km": odometer_km},
-                                       format="json")
+                response = owner.patch(
+                    f"/api/fuel-loads/{last_id}/", {"odometer_km": odometer_km}, format="json"
+                )
                 assert response.status_code == 200, response.data
                 assert periods(vehicle) == [(1000, 1100), (1100, odometer_km)]
 
@@ -227,13 +267,23 @@ class TestFlowsThatTouchSeveralRows:
         post_fuel_load(owner, vehicle, 1200)
 
         def unassigned():
-            return list(Settlement.objects.order_by("period_start_km").values_list("unassigned_km", flat=True))
+            return list(
+                Settlement.objects.order_by("period_start_km").values_list(
+                    "unassigned_km", flat=True
+                )
+            )
 
         with CaptureQueriesContext(connection) as ctx:
-            assert owner.patch(f"/api/trips/{last_id}/", {"start_km": 1150}, format="json").status_code == 200
+            assert (
+                owner.patch(f"/api/trips/{last_id}/", {"start_km": 1150}, format="json").status_code
+                == 200
+            )
             assert unassigned() == [0, 50]
             # cruza el límite de 1100: se recalculan los dos períodos
-            assert owner.patch(f"/api/trips/{middle_id}/", {"end_km": 1150}, format="json").status_code == 200
+            assert (
+                owner.patch(f"/api/trips/{middle_id}/", {"end_km": 1150}, format="json").status_code
+                == 200
+            )
             assert unassigned() == [0, 0]
             assert_parts_add_up(vehicle)
 
@@ -241,7 +291,10 @@ class TestFlowsThatTouchSeveralRows:
             assert owner.delete(f"/api/trips/{middle_id}/").status_code == 204
             assert unassigned() == [40, 50]
             assert post_trip(admin, vehicle, 1060, 1100).status_code == 201
-            assert owner.patch(f"/api/trips/{last_id}/", {"start_km": 1100}, format="json").status_code == 200
+            assert (
+                owner.patch(f"/api/trips/{last_id}/", {"start_km": 1100}, format="json").status_code
+                == 200
+            )
             assert unassigned() == [0, 0]
 
         assert_one_row_at_a_time(ctx.captured_queries)

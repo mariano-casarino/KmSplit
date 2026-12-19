@@ -100,9 +100,7 @@ def test_dashboard_reflects_vehicle_edits(family, vehicle):
     warm = client.get(f"/api/vehicles/{vehicle.id}/dashboard/")
     assert warm.data["vehicle"]["name"] == vehicle.name
 
-    patched = client.patch(
-        f"/api/vehicles/{vehicle.id}/", {"name": "Nombre nuevo"}, format="json"
-    )
+    patched = client.patch(f"/api/vehicles/{vehicle.id}/", {"name": "Nombre nuevo"}, format="json")
     assert patched.status_code == 200, patched.data
 
     after = client.get(f"/api/vehicles/{vehicle.id}/dashboard/")

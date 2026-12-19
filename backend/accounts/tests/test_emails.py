@@ -22,6 +22,7 @@ def clear_cache():
     yield
     cache.clear()
 
+
 BASE_CLAIMS = {
     "iss": "https://accounts.google.com",
     "aud": "test-client-id.apps.googleusercontent.com",
@@ -50,9 +51,7 @@ def mock_google_token():
 
 
 def _google_login(client):
-    return client.post(
-        "/api/auth/google/", {"credential": "un-id-token"}, format="json"
-    )
+    return client.post("/api/auth/google/", {"credential": "un-id-token"}, format="json")
 
 
 def _register(client, email="nueva@test.com", first_name="Ana"):

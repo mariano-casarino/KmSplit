@@ -5,6 +5,7 @@ $1.000, tildar y destildar la dejaba debiendo $6.500. En una devolución se
 perdía el "hay que devolverle $X". Ahora, al tildar se guarda cómo estaba la
 parte y al destildar se restaura.
 """
+
 from datetime import datetime
 from datetime import timezone as dt_timezone
 from decimal import Decimal
@@ -39,7 +40,9 @@ def unpaid_with_money(request, family, vehicle, period):
     - refund: se borra su viaje, pasa a $0 y hay que devolverle $5.500."""
     settlement = period["settlement"]
     lucia = family["admin"]
-    SettlementDetail.objects.filter(settlement=settlement, user=lucia).update(paid_at=FIRST_PAYMENT_AT)
+    SettlementDetail.objects.filter(settlement=settlement, user=lucia).update(
+        paid_at=FIRST_PAYMENT_AT
+    )
     if request.param == "partial":
         move_trip(period["owner_trip"], 1000, 1025)
         expected_owed = Decimal("6500.00")
@@ -144,4 +147,9 @@ def test_a_part_marked_from_nothing_goes_back_to_nothing(family, period):
     mark(loader_client(family), settlement, part(settlement, lucia), False)
 
     after = state(settlement, lucia)
-    assert (after["paid"], after["paid_amount"], after["paid_at"], after["paid_by"]) == (False, None, None, None)
+    assert (after["paid"], after["paid_amount"], after["paid_at"], after["paid_by"]) == (
+        False,
+        None,
+        None,
+        None,
+    )

@@ -11,6 +11,7 @@ depende de tiempos ni de lo rápido que sea la máquina. Además, cada test
 acepta cualquiera de los resultados válidos, gane quien gane el bloqueo,
 salvo donde aceptar el otro orden escondería el error (se aclara en el test).
 """
+
 import threading
 import time
 from decimal import Decimal
@@ -95,16 +96,30 @@ def pause_after(monkeypatch, cls, name, once=True):
 
 
 def post_trip(user, vehicle, start_km, end_km):
-    return lambda: client_for(user).post("/api/trips/", {
-        "vehicle": vehicle.id, "trip_date": "2026-07-01", "start_km": start_km, "end_km": end_km,
-    }, format="json")
+    return lambda: client_for(user).post(
+        "/api/trips/",
+        {
+            "vehicle": vehicle.id,
+            "trip_date": "2026-07-01",
+            "start_km": start_km,
+            "end_km": end_km,
+        },
+        format="json",
+    )
 
 
 def post_fuel_load(user, vehicle, odometer_km, amount="10000.00"):
-    return lambda: client_for(user).post("/api/fuel-loads/", {
-        "vehicle": vehicle.id, "load_date": "2026-07-10", "odometer_km": odometer_km,
-        "amount": amount, "liters": "20.00",
-    }, format="json")
+    return lambda: client_for(user).post(
+        "/api/fuel-loads/",
+        {
+            "vehicle": vehicle.id,
+            "load_date": "2026-07-10",
+            "odometer_km": odometer_km,
+            "amount": amount,
+            "liters": "20.00",
+        },
+        format="json",
+    )
 
 
 def assert_consistent(vehicle):
@@ -143,7 +158,9 @@ def test_two_overlapping_trips_at_once(family, vehicle, monkeypatch):
     saved = next(r for r in responses if r.status_code == 201)
     rejected = next(r for r in responses if r.status_code == 400)
     assert "se superponen" in rejected.data["non_field_errors"][0]
-    assert list(Trip.objects.filter(vehicle=vehicle).values_list("id", flat=True)) == [saved.data["id"]]
+    assert list(Trip.objects.filter(vehicle=vehicle).values_list("id", flat=True)) == [
+        saved.data["id"]
+    ]
 
 
 def test_two_fuel_loads_at_once(family, vehicle, monkeypatch):
@@ -178,12 +195,16 @@ def test_editing_the_vehicle_while_someone_loads_fuel(family, vehicle, monkeypat
     empezar: si en el medio entraba una carga, el checkpoint volvía atrás."""
     inside = pause_after(monkeypatch, VehicleSerializer, "validate")
     edit = lambda: client_for(family["owner"]).patch(  # noqa: E731
-        f"/api/vehicles/{vehicle.id}/", {"name": "Fiesta Nuevo"}, format="json",
+        f"/api/vehicles/{vehicle.id}/",
+        {"name": "Fiesta Nuevo"},
+        format="json",
     )
 
     # en cualquier orden: el nombre nuevo y el km de la carga
     edited, loaded = run_concurrently(
-        edit, post_fuel_load(family["admin"], vehicle, 1100), after=inside,
+        edit,
+        post_fuel_load(family["admin"], vehicle, 1100),
+        after=inside,
     )
 
     assert (edited.status_code, loaded.status_code) == (200, 201), (edited.data, loaded.data)
@@ -201,11 +222,20 @@ def test_marking_paid_while_a_trip_is_edited(family, vehicle, monkeypatch):
     vehicle.split_unassigned_km_all_members = False
     vehicle.save()
     owner_trip = Trip.objects.create(
-        vehicle=vehicle, user=owner, trip_date="2026-07-01", start_km=1000, end_km=1045,
+        vehicle=vehicle,
+        user=owner,
+        trip_date="2026-07-01",
+        start_km=1000,
+        end_km=1045,
     )
-    Trip.objects.create(vehicle=vehicle, user=admin, trip_date="2026-07-01", start_km=1045, end_km=1100)
+    Trip.objects.create(
+        vehicle=vehicle, user=admin, trip_date="2026-07-01", start_km=1045, end_km=1100
+    )
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=owner, load_date="2026-07-10", odometer_km=1100,
+        vehicle=vehicle,
+        loaded_by=owner,
+        load_date="2026-07-10",
+        odometer_km=1100,
         amount=Decimal("10000.00"),
     )
     settlement = services.create_settlement_for_fuel_load(fuel_load)
@@ -215,10 +245,13 @@ def test_marking_paid_while_a_trip_is_edited(family, vehicle, monkeypatch):
     marked, edited = run_concurrently(
         lambda: client_for(owner).patch(
             f"/api/settlements/{settlement.id}/details/{lucia.id}/mark_paid/",
-            {"paid": True}, format="json",
+            {"paid": True},
+            format="json",
         ),
         lambda: client_for(owner).patch(
-            f"/api/trips/{owner_trip.id}/", {"end_km": 1040}, format="json",
+            f"/api/trips/{owner_trip.id}/",
+            {"end_km": 1040},
+            format="json",
         ),
         after=inside,
     )
@@ -334,10 +367,17 @@ def test_changing_the_status_while_a_trip_is_edited(family, vehicle, monkeypatch
     en el medio un recálculo cambiaba los km sin registrar, los volvía atrás."""
     owner, admin = family["owner"], family["admin"]
     trip = Trip.objects.create(
-        vehicle=vehicle, user=admin, trip_date="2026-07-01", start_km=1000, end_km=1050,
+        vehicle=vehicle,
+        user=admin,
+        trip_date="2026-07-01",
+        start_km=1000,
+        end_km=1050,
     )
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=owner, load_date="2026-07-10", odometer_km=1100,
+        vehicle=vehicle,
+        loaded_by=owner,
+        load_date="2026-07-10",
+        odometer_km=1100,
         amount=Decimal("10000.00"),
     )
     settlement = services.create_settlement_for_fuel_load(fuel_load)
@@ -347,7 +387,9 @@ def test_changing_the_status_while_a_trip_is_edited(family, vehicle, monkeypatch
     # en cualquier orden: el estado nuevo y los km del recálculo
     marked, edited = run_concurrently(
         lambda: client_for(owner).patch(
-            f"/api/settlements/{settlement.id}/mark_status/", {"status": "pagado"}, format="json",
+            f"/api/settlements/{settlement.id}/mark_status/",
+            {"status": "pagado"},
+            format="json",
         ),
         lambda: client_for(admin).patch(f"/api/trips/{trip.id}/", {"end_km": 1080}, format="json"),
         after=inside,
@@ -363,6 +405,7 @@ def test_changing_the_status_while_a_trip_is_edited(family, vehicle, monkeypatch
 # Grupos sin vehículos: no hay vehículo que bloquear, así que unirse, salir y
 # cambiar el código se serializan con la fila del grupo (después de los
 # vehículos, si los hay).
+
 
 def group_without_vehicles(owner, *members):
     group = Group.objects.create(name="Sin vehículos", created_by=owner)
@@ -408,7 +451,9 @@ def test_joining_while_the_last_member_leaves_a_group_without_vehicles(make_user
     inside = pause_after(monkeypatch, views, "_has_history")
 
     left, joined = run_concurrently(
-        leave(sofia, group), join_with(ana, group.invite_code), after=inside,
+        leave(sofia, group),
+        join_with(ana, group.invite_code),
+        after=inside,
     )
 
     assert left.status_code == 200, left.data

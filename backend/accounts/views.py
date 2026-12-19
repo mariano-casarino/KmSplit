@@ -57,9 +57,7 @@ def _set_refresh_cookie(response, refresh_token: str, remember: bool = True) -> 
         REFRESH_COOKIE_NAME,
         refresh_token,
         max_age=(
-            int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())
-            if remember
-            else None
+            int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()) if remember else None
         ),
         httponly=True,
         secure=secure,
@@ -289,10 +287,12 @@ class GoogleLoginView(APIView):
         remember = _parse_remember(request.data.get("remember", True))
         refresh = RefreshToken.for_user(user)
         refresh["kmsplit_remember"] = remember
-        response = Response({
-            "access": str(refresh.access_token),
-            "refresh": str(refresh),
-        })
+        response = Response(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+            }
+        )
         try:
             _set_refresh_cookie(response, str(refresh), remember=remember)
         except Exception:
@@ -319,7 +319,9 @@ class CookieTokenRefreshView(TokenRefreshView):
             or None
         )
         if not refresh_token:
-            return Response({"detail": "No hay sesión activa."}, status=status.HTTP_401_UNAUTHORIZED)
+            return Response(
+                {"detail": "No hay sesión activa."}, status=status.HTTP_401_UNAUTHORIZED
+            )
 
         serializer = TokenRefreshSerializer(data={"refresh": refresh_token})
         try:
@@ -334,13 +336,15 @@ class CookieTokenRefreshView(TokenRefreshView):
 
         data = serializer.validated_data
         new_refresh = data.get("refresh")  # presente porque ROTATE_REFRESH_TOKENS=True
-        response = Response({
-            "access": data["access"],
-            # el refresh nuevo viaja en el body para que el frontend lo
-            # guarde como respaldo (localStorage); la cookie sigue siendo el
-            # mecanismo primario de sesión.
-            "refresh": new_refresh or "",
-        })
+        response = Response(
+            {
+                "access": data["access"],
+                # el refresh nuevo viaja en el body para que el frontend lo
+                # guarde como respaldo (localStorage); la cookie sigue siendo el
+                # mecanismo primario de sesión.
+                "refresh": new_refresh or "",
+            }
+        )
 
         if new_refresh:
             # preservamos la persistencia que el usuario eligió al iniciar
@@ -658,7 +662,9 @@ class PasswordResetConfirmView(APIView):
         reset.save(update_fields=["is_used", "used_at"])
 
         # invalidar códigos residuales del mismo usuario
-        reset.user.password_resets.filter(is_used=False).update(is_used=True, used_at=timezone.now())
+        reset.user.password_resets.filter(is_used=False).update(
+            is_used=True, used_at=timezone.now()
+        )
         cache.delete(_attempts_key(email))
 
         return Response({"detail": "Contraseña actualizada. Ya podés iniciar sesión."})

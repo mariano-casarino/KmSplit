@@ -4,6 +4,7 @@ Railway lo hace con el host healthcheck.railway.app y solo cuenta como sano un
 2xx. No documenta si entra por HTTP o HTTPS, así que /api/health/ no puede
 depender de la redirección a HTTPS de producción: un 301 también lo tira.
 """
+
 import pytest
 from django.test import Client
 

@@ -233,16 +233,15 @@ def recalculate_settlement(settlement):
     else:
         # liquidación recién creada: los integrantes activos al momento de la carga
         members = set(
-            GroupMembership.objects.filter(
-                group=vehicle.group, is_active=True
-            ).values_list("user_id", flat=True)
+            GroupMembership.objects.filter(group=vehicle.group, is_active=True).values_list(
+                "user_id", flat=True
+            )
         )
     # Quien pagó y dejó de participar (se borró el único viaje de alguien que no
     # era integrante) conserva su fila en $0: así se ve que hay que devolverle.
     previous_by_user = {d.user_id: d for d in previous_details}
     paid_before = {
-        user_id for user_id, d in previous_by_user.items()
-        if (paid_reference(d) or 0) > 0
+        user_id for user_id, d in previous_by_user.items() if (paid_reference(d) or 0) > 0
     }
     participants = members | set(registered_by_user) | paid_before
 
@@ -279,7 +278,9 @@ def recalculate_settlement(settlement):
     percent_hundredths = largest_remainder(weights, share_count * total_km, 10_000, tiebreak)
     share_hundredths = largest_remainder(
         {user_id: int(user_id in split_user_ids) for user_id in participants},
-        share_count, 100 * unassigned_km, tiebreak,
+        share_count,
+        100 * unassigned_km,
+        tiebreak,
     )
 
     settlement.details.all().delete()
@@ -363,9 +364,7 @@ def delete_settlement_for_fuel_load(fuel_load: FuelLoad):
     Solo tiene sentido para la carga MÁS RECIENTE: los viajes que apuntaban a
     esta liquidación vuelven a quedar "sueltos" y el km del vehículo retrocede
     al inicio de este período (al checkpoint previo a esta carga)."""
-    settlement = (
-        Settlement.objects.filter(fuel_load=fuel_load).select_related("vehicle").first()
-    )
+    settlement = Settlement.objects.filter(fuel_load=fuel_load).select_related("vehicle").first()
     if settlement is None:
         return
 

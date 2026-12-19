@@ -45,9 +45,7 @@ class TestPasswordResetRequest:
 
     def test_unregistered_email_returns_same_message(self):
         client = APIClient()
-        response = client.post(
-            "/api/auth/password-reset/request/", {"email": "nadie@test.com"}
-        )
+        response = client.post("/api/auth/password-reset/request/", {"email": "nadie@test.com"})
         assert response.status_code == 200
         assert "Si el email existe" in response.data["detail"]
         # no se crea ningún reset ni se manda mail
@@ -94,7 +92,11 @@ class TestPasswordResetRequest:
             sent["payload"] = json.loads(request.data)
             sent["api_key"] = {k.lower(): v for k, v in request.headers.items()}.get("api-key")
             sent["url"] = request.full_url
-            return type("FakeResp", (), {"status": 201, "__enter__": lambda s: s, "__exit__": lambda *a: None})()
+            return type(
+                "FakeResp",
+                (),
+                {"status": 201, "__enter__": lambda s: s, "__exit__": lambda *a: None},
+            )()
 
         monkeypatch.setattr("core.mail.urllib.request.urlopen", fake_urlopen)
 

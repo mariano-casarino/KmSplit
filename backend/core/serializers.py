@@ -60,7 +60,16 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GroupMembership
-        fields = ["id", "user", "user_name", "user_email", "user_avatar", "role", "is_active", "joined_at"]
+        fields = [
+            "id",
+            "user",
+            "user_name",
+            "user_email",
+            "user_avatar",
+            "role",
+            "is_active",
+            "joined_at",
+        ]
         read_only_fields = ["id", "joined_at", "is_active"]
 
 
@@ -105,8 +114,15 @@ class VehicleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Vehicle
         fields = [
-            "id", "group", "name", "fuel_type", "photo_url",
-            "current_km", "current_km_editable", "split_unassigned_km_all_members", "created_at",
+            "id",
+            "group",
+            "name",
+            "fuel_type",
+            "photo_url",
+            "current_km",
+            "current_km_editable",
+            "split_unassigned_km_all_members",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
 
@@ -144,11 +160,27 @@ class TripSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
     class Meta:
         model = Trip
         fields = [
-            "id", "vehicle", "user", "settlement", "trip_date",
-            "start_km", "end_km", "km_traveled", "edited_by",
-            "created_at", "updated_at",
+            "id",
+            "vehicle",
+            "user",
+            "settlement",
+            "trip_date",
+            "start_km",
+            "end_km",
+            "km_traveled",
+            "edited_by",
+            "created_at",
+            "updated_at",
         ]
-        read_only_fields = ["id", "user", "km_traveled", "settlement", "edited_by", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "user",
+            "km_traveled",
+            "settlement",
+            "edited_by",
+            "created_at",
+            "updated_at",
+        ]
 
     def validate(self, data):
         vehicle = data.get("vehicle", getattr(self.instance, "vehicle", None))
@@ -170,14 +202,23 @@ class TripSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
                     f"Los km se superponen con un viaje de {conflict.user.name}"
                     f"({conflict.start_km}-{conflict.end_km} km). Revisá el historial."
                 )
-        
+
         return data
 
 
 class FuelLoadSerializer(OwnVehicleFieldMixin, serializers.ModelSerializer):
     class Meta:
         model = FuelLoad
-        fields = ["id", "vehicle", "loaded_by", "load_date", "odometer_km", "amount", "liters", "created_at"]
+        fields = [
+            "id",
+            "vehicle",
+            "loaded_by",
+            "load_date",
+            "odometer_km",
+            "amount",
+            "liters",
+            "created_at",
+        ]
         read_only_fields = ["id", "loaded_by", "created_at"]
         # DRF toma el mínimo de los validadores del modelo pero no su mensaje
         extra_kwargs = {
@@ -233,8 +274,15 @@ class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notification
         fields = [
-            "id", "kind", "actor_name", "message", "link",
-            "record_id", "vehicle_id", "is_read", "created_at",
+            "id",
+            "kind",
+            "actor_name",
+            "message",
+            "link",
+            "record_id",
+            "vehicle_id",
+            "is_read",
+            "created_at",
         ]
         read_only_fields = fields
 
@@ -249,9 +297,19 @@ class SettlementDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = SettlementDetail
         fields = [
-            "id", "user", "user_name", "registered_km",
-            "unassigned_km_share", "km_driven", "percentage", "amount_owed",
-            "paid", "paid_amount", "paid_at", "paid_by", "paid_by_name",
+            "id",
+            "user",
+            "user_name",
+            "registered_km",
+            "unassigned_km_share",
+            "km_driven",
+            "percentage",
+            "amount_owed",
+            "paid",
+            "paid_amount",
+            "paid_at",
+            "paid_by",
+            "paid_by_name",
         ]
 
 
@@ -265,9 +323,20 @@ class SettlementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Settlement
         fields = [
-            "id", "vehicle", "fuel_load", "period_start_km", "period_end_km",
-            "total_amount", "unassigned_km", "status", "status_updated_by",
-            "created_at", "load_date", "loaded_by", "loaded_by_name", "details",
+            "id",
+            "vehicle",
+            "fuel_load",
+            "period_start_km",
+            "period_end_km",
+            "total_amount",
+            "unassigned_km",
+            "status",
+            "status_updated_by",
+            "created_at",
+            "load_date",
+            "loaded_by",
+            "loaded_by_name",
+            "details",
             "equal_split",
         ]
         read_only_fields = fields

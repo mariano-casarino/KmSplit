@@ -104,7 +104,9 @@ class LockVehicleOnWriteMixin:
         except (AttributeError, TypeError, ValueError):
             return None
         visible = Vehicle.objects.filter(
-            pk=vehicle_id, group__members__user=request.user, group__members__is_active=True,
+            pk=vehicle_id,
+            group__members__user=request.user,
+            group__members__is_active=True,
         ).exists()
         return vehicle_id if visible else None
 
@@ -162,7 +164,9 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Group.objects.filter(
-            members__user=self.request.user, members__is_active=True, archived_at__isnull=True,
+            members__user=self.request.user,
+            members__is_active=True,
+            archived_at__isnull=True,
         ).distinct()
 
     def get_throttles(self):
@@ -246,10 +250,14 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # todo (M-13). Antes el borrado chocaba con las liquidaciones.
                 if not _has_history(group.vehicles.all()):
                     group.delete()
-                    return Response({"detail": "Eras el único integrante, así que el grupo se eliminó."})
+                    return Response(
+                        {"detail": "Eras el único integrante, así que el grupo se eliminó."}
+                    )
                 group.archived_at = timezone.now()
                 group.save(update_fields=["archived_at"])
-                detail = "Eras el único integrante: el grupo se archivó y su historial quedó guardado."
+                detail = (
+                    "Eras el único integrante: el grupo se archivó y su historial quedó guardado."
+                )
             elif membership.role == "owner":
                 # el más antiguo de los que quedan pasa a ser dueño
                 successor = others.order_by("joined_at").first()
@@ -306,7 +314,9 @@ class GroupViewSet(viewsets.ModelViewSet):
             return self._change_member(request, group, acting_membership, user_id)
 
     def _change_member(self, request, group, acting_membership, user_id):
-        target = GroupMembership.objects.filter(group=group, user_id=user_id, is_active=True).first()
+        target = GroupMembership.objects.filter(
+            group=group, user_id=user_id, is_active=True
+        ).first()
         if target is None:
             return Response({"detail": "Miembro no encontrado"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -378,22 +388,29 @@ class VehicleViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
         # casos, porque vehicle.group_id siempre está seteado.
         group = None
         if vehicle.group_id:
-            group = Group.objects.filter(id=vehicle.group_id).prefetch_related(
-                "members", "members__user"
-            ).first()
+            group = (
+                Group.objects.filter(id=vehicle.group_id)
+                .prefetch_related("members", "members__user")
+                .first()
+            )
 
-        trips = Trip.objects.filter(vehicle=vehicle).select_related(
-            "user", "settlement", "edited_by"
-        ).order_by("-trip_date")
-        fuel_loads = FuelLoad.objects.filter(vehicle=vehicle).select_related(
-            "loaded_by"
-        ).order_by("-load_date")
+        trips = (
+            Trip.objects.filter(vehicle=vehicle)
+            .select_related("user", "settlement", "edited_by")
+            .order_by("-trip_date")
+        )
+        fuel_loads = (
+            FuelLoad.objects.filter(vehicle=vehicle)
+            .select_related("loaded_by")
+            .order_by("-load_date")
+        )
         # vehicle: equal_split lo lee en las liquidaciones sin regla guardada
-        settlements = Settlement.objects.filter(vehicle=vehicle).select_related(
-            "vehicle"
-        ).prefetch_related(
-            "details", "details__user", "fuel_load", "fuel_load__loaded_by"
-        ).order_by("-created_at")
+        settlements = (
+            Settlement.objects.filter(vehicle=vehicle)
+            .select_related("vehicle")
+            .prefetch_related("details", "details__user", "fuel_load", "fuel_load__loaded_by")
+            .order_by("-created_at")
+        )
 
         payload = {
             "vehicle": VehicleSerializer(vehicle).data,
@@ -426,9 +443,7 @@ class VehicleViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         # Editar los datos del vehículo (nombre, combustible, foto, km actuales)
         # es tarea del owner/admin. Los members pueden ver pero no modificar.
-        membership = get_membership(
-            self.request.user, serializer.instance.group
-        )
+        membership = get_membership(self.request.user, serializer.instance.group)
         if membership is None or membership.role not in ("owner", "admin"):
             raise PermissionDenied(
                 "Necesitás ser administrador para modificar los datos del vehículo."
@@ -551,10 +566,14 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        qs = Settlement.objects.filter(
-            vehicle__group__members__user=self.request.user,
-            vehicle__group__members__is_active=True,
-        ).distinct().select_related("vehicle")
+        qs = (
+            Settlement.objects.filter(
+                vehicle__group__members__user=self.request.user,
+                vehicle__group__members__is_active=True,
+            )
+            .distinct()
+            .select_related("vehicle")
+        )
         vehicle_id = self.request.query_params.get("vehicle")
         if vehicle_id:
             qs = qs.filter(vehicle_id=vehicle_id)
@@ -601,7 +620,9 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
             settlement.refresh_from_db()
             detail = settlement.details.filter(id=detail_id).first()
             if not detail:
-                return Response({"detail": "Detalle no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+                return Response(
+                    {"detail": "Detalle no encontrado"}, status=status.HTTP_404_NOT_FOUND
+                )
             if detail.paid == paid:
                 # ya estaba así: no se pisa lo que destildar tiene que restaurar
                 return Response(SettlementSerializer(settlement).data)
@@ -621,10 +642,17 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
                 detail.prev_paid_amount = detail.prev_paid_at = detail.prev_paid_by_id = None
             detail.paid = paid
             # update_fields: si la fila ya no existiera, falla en vez de insertarla
-            detail.save(update_fields=[
-                "paid", "paid_amount", "paid_at", "paid_by",
-                "prev_paid_amount", "prev_paid_at", "prev_paid_by",
-            ])
+            detail.save(
+                update_fields=[
+                    "paid",
+                    "paid_amount",
+                    "paid_at",
+                    "paid_by",
+                    "prev_paid_amount",
+                    "prev_paid_at",
+                    "prev_paid_by",
+                ]
+            )
             services.invalidate_vehicle_dashboard(settlement.vehicle_id)
             return Response(SettlementSerializer(settlement).data)
 
@@ -673,9 +701,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
                     )
                     fuel_ids_in_range = set(
                         FuelLoad.objects.filter(vehicle=vehicle)
-                        .filter(
-                            models.Q(odometer_km__gte=last_settlement.period_start_km)
-                        )
+                        .filter(models.Q(odometer_km__gte=last_settlement.period_start_km))
                         .filter(
                             models.Q(odometer_km__lte=last_settlement.period_end_km)
                             | models.Q(id=last_settlement.fuel_load_id)
@@ -687,9 +713,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
                     qs = qs.filter(
                         models.Q(record_id__in=trip_ids_in_range, kind="trip")
                         | models.Q(record_id__in=fuel_ids_in_range, kind="fuel")
-                        | models.Q(
-                            kind="fuel", record_id=last_settlement.fuel_load_id
-                        )
+                        | models.Q(kind="fuel", record_id=last_settlement.fuel_load_id)
                     )
         return qs
 

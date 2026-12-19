@@ -32,9 +32,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         first_name = (attrs.get("first_name") or "").strip()
         if not first_name:
-            raise serializers.ValidationError(
-                {"first_name": "El nombre real es obligatorio."}
-            )
+            raise serializers.ValidationError({"first_name": "El nombre real es obligatorio."})
         # apodo opcional: si no va, usamos el nombre real
         name = (attrs.get("name") or "").strip()
         attrs["name"] = name or first_name
@@ -97,9 +95,7 @@ class ChangePasswordSerializer(serializers.Serializer):
                 {"current_password": "La contraseña actual no es correcta."}
             )
         if attrs["new_password"] != attrs["confirm_password"]:
-            raise serializers.ValidationError(
-                {"confirm_password": "Las contraseñas no coinciden."}
-            )
+            raise serializers.ValidationError({"confirm_password": "Las contraseñas no coinciden."})
         if user.check_password(attrs["new_password"]):
             raise serializers.ValidationError(
                 {"new_password": "La contraseña nueva no puede ser igual a la actual."}

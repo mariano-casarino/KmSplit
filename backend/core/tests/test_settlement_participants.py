@@ -11,6 +11,7 @@ no la tienen guardada y siguen usando la del auto.
 
 Los montos de estos tests dividen exacto: los centavos se resuelven en M-08.
 """
+
 from decimal import Decimal
 
 import pytest
@@ -25,7 +26,11 @@ pytestmark = pytest.mark.django_db
 
 def create_trip(vehicle, user, start_km, end_km, date="2026-07-01"):
     trip = Trip.objects.create(
-        vehicle=vehicle, user=user, trip_date=date, start_km=start_km, end_km=end_km,
+        vehicle=vehicle,
+        user=user,
+        trip_date=date,
+        start_km=start_km,
+        end_km=end_km,
     )
     services.assign_and_recalculate_trip(trip)
     return trip
@@ -33,8 +38,11 @@ def create_trip(vehicle, user, start_km, end_km, date="2026-07-01"):
 
 def settle(vehicle, user, odometer_km, amount):
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=user, load_date="2026-07-10",
-        odometer_km=odometer_km, amount=Decimal(amount),
+        vehicle=vehicle,
+        loaded_by=user,
+        load_date="2026-07-10",
+        odometer_km=odometer_km,
+        amount=Decimal(amount),
     )
     return services.create_settlement_for_fuel_load(fuel_load)
 
@@ -68,8 +76,11 @@ class TestParticipantsStayFixed:
         trip = create_trip(vehicle, owner, 1000, 1050)
         create_trip(vehicle, member, 1050, 1097)
         settlement = settle(vehicle, owner, 1100, "10000.00")
-        before = {owner.id: Decimal("5100.00"), admin.id: Decimal("100.00"),
-                  member.id: Decimal("4800.00")}
+        before = {
+            owner.id: Decimal("5100.00"),
+            admin.id: Decimal("100.00"),
+            member.id: Decimal("4800.00"),
+        }
         assert amounts(settlement) == before
 
         leave(family, member)
@@ -89,13 +100,17 @@ class TestParticipantsStayFixed:
         correct_trip(trip)
 
         assert amounts(settlement) == {
-            owner.id: Decimal("5100.00"), admin.id: Decimal("100.00"),
+            owner.id: Decimal("5100.00"),
+            admin.id: Decimal("100.00"),
             member.id: Decimal("4800.00"),
         }
         assert_parts_sum_total(settlement)
 
     def test_new_member_who_registers_an_old_trip_pays_only_their_km(
-        self, family, vehicle, make_user,
+        self,
+        family,
+        vehicle,
+        make_user,
     ):
         """Ana entra después de la carga y registra un viaje de ese período: paga
         sus 30 km y los 30 km que siguen sin registrar se reparten entre los tres
@@ -104,7 +119,8 @@ class TestParticipantsStayFixed:
         create_trip(vehicle, owner, 1000, 1040)
         settlement = settle(vehicle, owner, 1100, "10000.00")
         assert amounts(settlement) == {
-            owner.id: Decimal("6000.00"), admin.id: Decimal("2000.00"),
+            owner.id: Decimal("6000.00"),
+            admin.id: Decimal("2000.00"),
             member.id: Decimal("2000.00"),
         }
 
@@ -114,8 +130,10 @@ class TestParticipantsStayFixed:
 
         by_user = details(settlement)
         assert amounts(settlement) == {
-            owner.id: Decimal("5000.00"), admin.id: Decimal("1000.00"),
-            member.id: Decimal("1000.00"), ana.id: Decimal("3000.00"),
+            owner.id: Decimal("5000.00"),
+            admin.id: Decimal("1000.00"),
+            member.id: Decimal("1000.00"),
+            ana.id: Decimal("3000.00"),
         }
         assert by_user[ana.id].registered_km == 30
         assert by_user[ana.id].unassigned_km_share == Decimal("0.00")
@@ -126,7 +144,8 @@ class TestParticipantsStayFixed:
         # si borra el viaje, deja de participar y todo vuelve a como estaba
         services.delete_trip_and_recalculate(ana_trip)
         assert amounts(settlement) == {
-            owner.id: Decimal("6000.00"), admin.id: Decimal("2000.00"),
+            owner.id: Decimal("6000.00"),
+            admin.id: Decimal("2000.00"),
             member.id: Decimal("2000.00"),
         }
         assert_parts_sum_total(settlement)
@@ -146,7 +165,8 @@ class TestParticipantsStayFixed:
 
         by_user = details(settlement)
         assert amounts(settlement) == {
-            owner.id: Decimal("7000.00"), admin.id: Decimal("0.00"),
+            owner.id: Decimal("7000.00"),
+            admin.id: Decimal("0.00"),
             member.id: Decimal("3000.00"),
         }
         assert by_user[owner.id].unassigned_km_share == Decimal("20.00")
@@ -160,8 +180,11 @@ class TestSplitRuleIsFrozen:
         trip = create_trip(vehicle, owner, 1000, 1070)
         settlement = settle(vehicle, owner, 1100, "10000.00")
         assert settlement.split_all_members is True
-        before = {owner.id: Decimal("8000.00"), admin.id: Decimal("1000.00"),
-                  member.id: Decimal("1000.00")}
+        before = {
+            owner.id: Decimal("8000.00"),
+            admin.id: Decimal("1000.00"),
+            member.id: Decimal("1000.00"),
+        }
         assert amounts(settlement) == before
 
         vehicle.split_unassigned_km_all_members = False
@@ -184,7 +207,8 @@ class TestSplitRuleIsFrozen:
         correct_trip(trip)
 
         assert amounts(settlement) == {
-            owner.id: Decimal("10000.00"), admin.id: Decimal("0.00"),
+            owner.id: Decimal("10000.00"),
+            admin.id: Decimal("0.00"),
             member.id: Decimal("0.00"),
         }
         assert_parts_sum_total(settlement)
@@ -215,25 +239,47 @@ class TestThroughTheApi:
         member_client = APIClient()
         member_client.force_authenticate(user=member)
 
-        trip = owner_client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-01", "start_km": 1000, "end_km": 1050,
-        }, format="json")
+        trip = owner_client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-01",
+                "start_km": 1000,
+                "end_km": 1050,
+            },
+            format="json",
+        )
         assert trip.status_code == 201, trip.data
-        response = member_client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-02", "start_km": 1050, "end_km": 1100,
-        }, format="json")
+        response = member_client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-02",
+                "start_km": 1050,
+                "end_km": 1100,
+            },
+            format="json",
+        )
         assert response.status_code == 201, response.data
-        response = owner_client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-10", "odometer_km": 1100,
-            "amount": "10000.00",
-        }, format="json")
+        response = owner_client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-10",
+                "odometer_km": 1100,
+                "amount": "10000.00",
+            },
+            format="json",
+        )
         assert response.status_code == 201, response.data
         settlement = Settlement.objects.get()
 
         response = member_client.post(f"/api/groups/{family['group'].id}/leave/")
         assert response.status_code == 200, response.data
         response = owner_client.patch(
-            f"/api/trips/{trip.data['id']}/", {"trip_date": "2026-07-03"}, format="json",
+            f"/api/trips/{trip.data['id']}/",
+            {"trip_date": "2026-07-03"},
+            format="json",
         )
         assert response.status_code == 200, response.data
 

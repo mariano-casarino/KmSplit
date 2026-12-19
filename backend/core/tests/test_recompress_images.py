@@ -153,9 +153,7 @@ class TestPayloadDespuesDeRecomprimir:
         """
         vehicle.photo_url = data_uri_de(1200, 1200)
         vehicle.save()
-        Group.objects.filter(pk=vehicle.group_id).update(
-            avatar_url=data_uri_de(1200, 1200)
-        )
+        Group.objects.filter(pk=vehicle.group_id).update(avatar_url=data_uri_de(1200, 1200))
         for user in (family["owner"], family["admin"], family["member"]):
             user.avatar_url = data_uri_de(1200, 1200)
             user.save()

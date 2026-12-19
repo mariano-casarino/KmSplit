@@ -69,7 +69,9 @@ def test_un_error_500_queda_escrito_en_la_consola(monkeypatch, settings):
 def test_si_falla_el_mail_de_reset_el_codigo_no_queda_en_el_log(
     transport, monkeypatch, settings, caplog
 ):
-    user = User.objects.create_user(email="reset-log@test.com", name="Reset", password="testpass123")
+    user = User.objects.create_user(
+        email="reset-log@test.com", name="Reset", password="testpass123"
+    )
 
     def falla(*args, **kwargs):
         raise RuntimeError("proveedor caído")

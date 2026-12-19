@@ -36,8 +36,7 @@ def _app_url(path: str = "") -> str:
 
 def _paragraph(text: str) -> str:
     return (
-        f'<p style="margin:0 0 16px 0;font-size:16px;line-height:24px;color:{GRAY_700};">'
-        f"{text}</p>"
+        f'<p style="margin:0 0 16px 0;font-size:16px;line-height:24px;color:{GRAY_700};">{text}</p>'
     )
 
 
@@ -281,7 +280,7 @@ def welcome_email(*, name: str):
             "pantalla de inicio</strong> de tu celular para abrirla como si fuera nativa."
         )
         + _paragraph(
-            'Si algo no cierra o se te ocurre una idea, contanos: '
+            "Si algo no cierra o se te ocurre una idea, contanos: "
             f'<a href="{escape(app_url)}" style="color:{BLUE};">KmSplit</a>.'
         )
     )

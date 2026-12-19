@@ -44,10 +44,16 @@ def outsider(make_user):
 
 class TestCrearViajes:
     def test_externo_no_puede_crear_viaje_en_vehiculo_ajeno(self, family, vehicle, outsider):
-        response = auth_client(outsider["user"]).post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-12-02",
-            "start_km": 1000, "end_km": 1010,
-        }, format="json")
+        response = auth_client(outsider["user"]).post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-12-02",
+                "start_km": 1000,
+                "end_km": 1010,
+            },
+            format="json",
+        )
 
         assert response.status_code == 400
         assert "vehicle" in response.data
@@ -66,14 +72,23 @@ class TestCrearViajes:
 
     def test_error_de_solapamiento_no_filtra_datos_de_otro_grupo(self, family, vehicle, outsider):
         Trip.objects.create(
-            vehicle=vehicle, user=family["member"], trip_date=date(2026, 12, 1),
-            start_km=1000, end_km=1050,
+            vehicle=vehicle,
+            user=family["member"],
+            trip_date=date(2026, 12, 1),
+            start_km=1000,
+            end_km=1050,
         )
 
-        response = auth_client(outsider["user"]).post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-12-02",
-            "start_km": 1010, "end_km": 1020,
-        }, format="json")
+        response = auth_client(outsider["user"]).post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-12-02",
+                "start_km": 1010,
+                "end_km": 1020,
+            },
+            format="json",
+        )
 
         assert response.status_code == 400
         body = response.content.decode()
@@ -85,10 +100,16 @@ class TestCrearViajes:
             is_active=False
         )
 
-        response = auth_client(family["member"]).post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-12-02",
-            "start_km": 1000, "end_km": 1010,
-        }, format="json")
+        response = auth_client(family["member"]).post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-12-02",
+                "start_km": 1000,
+                "end_km": 1010,
+            },
+            format="json",
+        )
 
         assert response.status_code == 400
         assert not Trip.objects.filter(vehicle=vehicle).exists()
@@ -96,10 +117,16 @@ class TestCrearViajes:
 
 class TestCrearCargas:
     def test_externo_no_puede_crear_carga_en_vehiculo_ajeno(self, family, vehicle, outsider):
-        response = auth_client(outsider["user"]).post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-12-02",
-            "odometer_km": 1100, "amount": "1000",
-        }, format="json")
+        response = auth_client(outsider["user"]).post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-12-02",
+                "odometer_km": 1100,
+                "amount": "1000",
+            },
+            format="json",
+        )
 
         assert response.status_code == 400
         assert not FuelLoad.objects.filter(vehicle=vehicle).exists()
@@ -111,10 +138,16 @@ class TestCrearCargas:
         vehicle.current_km = 98_765
         vehicle.save(update_fields=["current_km"])
 
-        response = auth_client(outsider["user"]).post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-12-02",
-            "odometer_km": 1, "amount": "1000",
-        }, format="json")
+        response = auth_client(outsider["user"]).post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-12-02",
+                "odometer_km": 1,
+                "amount": "1000",
+            },
+            format="json",
+        )
 
         assert response.status_code == 400
         assert "98765" not in response.content.decode()
@@ -125,12 +158,22 @@ class TestCrearVehiculos:
     def test_externo_no_puede_crear_vehiculo_en_grupo_ajeno(self, family, outsider):
         client = auth_client(outsider["user"])
 
-        ajeno = client.post("/api/vehicles/", {
-            "group": family["group"].id, "name": "Auto infiltrado",
-        }, format="json")
-        inexistente = client.post("/api/vehicles/", {
-            "group": 999_999, "name": "Auto infiltrado",
-        }, format="json")
+        ajeno = client.post(
+            "/api/vehicles/",
+            {
+                "group": family["group"].id,
+                "name": "Auto infiltrado",
+            },
+            format="json",
+        )
+        inexistente = client.post(
+            "/api/vehicles/",
+            {
+                "group": 999_999,
+                "name": "Auto infiltrado",
+            },
+            format="json",
+        )
 
         # Igual que un grupo que no existe: no confirma que el grupo exista.
         assert ajeno.status_code == inexistente.status_code == 400
@@ -141,13 +184,22 @@ class TestCrearVehiculos:
 class TestEditarSinCambiarDeGrupo:
     def test_editar_un_viaje_propio_no_lo_mueve_a_otro_vehiculo(self, family, vehicle, outsider):
         own_trip = Trip.objects.create(
-            vehicle=outsider["vehicle"], user=outsider["user"], trip_date=date(2026, 12, 1),
-            start_km=100, end_km=110,
+            vehicle=outsider["vehicle"],
+            user=outsider["user"],
+            trip_date=date(2026, 12, 1),
+            start_km=100,
+            end_km=110,
         )
 
-        response = auth_client(outsider["user"]).patch(f"/api/trips/{own_trip.id}/", {
-            "vehicle": vehicle.id, "start_km": 100, "end_km": 120,
-        }, format="json")
+        response = auth_client(outsider["user"]).patch(
+            f"/api/trips/{own_trip.id}/",
+            {
+                "vehicle": vehicle.id,
+                "start_km": 100,
+                "end_km": 120,
+            },
+            format="json",
+        )
 
         assert response.status_code == 200
         own_trip.refresh_from_db()
@@ -157,15 +209,26 @@ class TestEditarSinCambiarDeGrupo:
 
     def test_editar_la_ultima_carga_no_la_mueve_a_otro_vehiculo(self, family, vehicle, outsider):
         client = auth_client(outsider["user"])
-        created = client.post("/api/fuel-loads/", {
-            "vehicle": outsider["vehicle"].id, "load_date": "2026-12-02",
-            "odometer_km": 200, "amount": "1000",
-        }, format="json")
+        created = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": outsider["vehicle"].id,
+                "load_date": "2026-12-02",
+                "odometer_km": 200,
+                "amount": "1000",
+            },
+            format="json",
+        )
         assert created.status_code == 201
 
-        response = client.patch(f"/api/fuel-loads/{created.data['id']}/", {
-            "vehicle": vehicle.id, "amount": "1500",
-        }, format="json")
+        response = client.patch(
+            f"/api/fuel-loads/{created.data['id']}/",
+            {
+                "vehicle": vehicle.id,
+                "amount": "1500",
+            },
+            format="json",
+        )
 
         assert response.status_code == 200
         load = FuelLoad.objects.get(pk=created.data["id"])
