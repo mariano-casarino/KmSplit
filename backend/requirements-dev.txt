@@ -1,0 +1,4 @@
+# Herramientas de desarrollo y CI. La imagen de producción (Dockerfile) instala
+# solo requirements.txt.
+-r requirements.txt
+ruff==0.17.8
