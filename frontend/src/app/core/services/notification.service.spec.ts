@@ -51,9 +51,7 @@ describe('NotificationService', () => {
     service.items$.subscribe((items) => (loaded = items));
 
     service.load();
-    http
-      .expectOne(listRequest)
-      .flush([notification]);
+    http.expectOne(listRequest).flush([notification]);
 
     expect(loaded).toHaveLength(1);
     expect(loaded![0].message).toContain('45 km');
@@ -88,10 +86,9 @@ describe('NotificationService', () => {
 
   it('markAllRead() marca todo y llama a read_all', async () => {
     service.load();
-    http.expectOne(listRequest).flush([
-      notification,
-      { ...notification, id: 2, kind: 'fuel', message: 'Carga de prueba.' },
-    ]);
+    http
+      .expectOne(listRequest)
+      .flush([notification, { ...notification, id: 2, kind: 'fuel', message: 'Carga de prueba.' }]);
 
     service.markAllRead();
     http.expectOne(`${baseUrl}read_all/`).flush(null);

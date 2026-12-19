@@ -152,9 +152,7 @@ describe('estimateOpenPeriod', () => {
     const estimate = estimateOpenPeriod({
       ...BASE,
       fuelLoads: [{ id: 10, odometerKm: 1000, amount: 120_000, liters: null }],
-      settlements: [
-        { fuelLoadId: 10, periodStartKm: 0, periodEndKm: 1000, totalAmount: 120_000 },
-      ],
+      settlements: [{ fuelLoadId: 10, periodStartKm: 0, periodEndKm: 1000, totalAmount: 120_000 }],
       trips: [{ userId: 1, startKm: 1000, endKm: 1050 }],
     });
 

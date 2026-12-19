@@ -19,7 +19,14 @@ type Feedback = { type: 'success' | 'error'; text: string } | null;
   selector: 'app-profile',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, AvatarComponent, BackButtonComponent, ConfirmDialogComponent, DangerButtonComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    AvatarComponent,
+    BackButtonComponent,
+    ConfirmDialogComponent,
+    DangerButtonComponent,
+  ],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss',
 })
@@ -72,9 +79,13 @@ export class ProfileComponent {
       new_password: ['', [Validators.required, Validators.minLength(8)]],
       confirm_password: ['', [Validators.required]],
     },
-    { validators: (group) => (group.get('new_password') && group.get('confirm_password')?.value === group.get('new_password')?.value
-      ? null
-      : { passwordMismatch: true }) },
+    {
+      validators: (group) =>
+        group.get('new_password') &&
+        group.get('confirm_password')?.value === group.get('new_password')?.value
+          ? null
+          : { passwordMismatch: true },
+    },
   );
 
   constructor() {
@@ -103,9 +114,7 @@ export class ProfileComponent {
       const segments = this.back.split('/').filter(Boolean);
       return ['/', ...segments];
     }
-    return this.from === 'vehiculos'
-      ? ['/vehiculos']
-      : ['/grupos', 'selector'];
+    return this.from === 'vehiculos' ? ['/vehiculos'] : ['/grupos', 'selector'];
   }
 
   private patchProfileForm(user: User): void {

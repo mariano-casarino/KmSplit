@@ -13,7 +13,10 @@ import { formatDecimal, formatKm, formatMoney } from '../../core/utils/format-ar
  */
 @Pipe({ name: 'argNumber', standalone: true })
 export class ArgNumberPipe implements PipeTransform {
-  transform(value: number | string | null | undefined, type: 'int' | 'money' | 'decimal' = 'int'): string {
+  transform(
+    value: number | string | null | undefined,
+    type: 'int' | 'money' | 'decimal' = 'int',
+  ): string {
     if (value === null || value === undefined || value === '') return '';
     switch (type) {
       case 'money':

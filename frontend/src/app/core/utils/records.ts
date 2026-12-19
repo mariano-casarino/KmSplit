@@ -169,8 +169,7 @@ export function periodGaps(
     for (const trip of periodTrips) {
       // Recorte al rango de ESTE período (igual que prorratea el backend):
       // un viaje que cruza el límite aporta acá solo la parte que le toca.
-      const clipEnd =
-        period.endKm === null ? trip.endKm : Math.min(trip.endKm, period.endKm);
+      const clipEnd = period.endKm === null ? trip.endKm : Math.min(trip.endKm, period.endKm);
       const clipStart = Math.max(trip.startKm, period.startKm);
 
       if (clipStart > cursor) {

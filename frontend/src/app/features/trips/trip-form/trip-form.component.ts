@@ -1,5 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -37,7 +44,9 @@ function latestTripOf(trips: Trip[], userId: number | undefined): Trip | null {
   if (!userId) return null;
   const own = trips
     .filter((t) => t.user === userId)
-    .sort((a, b) => (a.trip_date === b.trip_date ? b.id - a.id : a.trip_date < b.trip_date ? 1 : -1));
+    .sort((a, b) =>
+      a.trip_date === b.trip_date ? b.id - a.id : a.trip_date < b.trip_date ? 1 : -1,
+    );
   return own[0] ?? null;
 }
 
@@ -45,7 +54,16 @@ function latestTripOf(trips: Trip[], userId: number | undefined): Trip | null {
   selector: 'app-trip-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, BottomNavComponent, NotificationsBellComponent, ArgNumberPipe, BackButtonComponent, ConfirmDialogComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    BottomNavComponent,
+    NotificationsBellComponent,
+    ArgNumberPipe,
+    BackButtonComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './trip-form.component.html',
   styleUrl: './trip-form.component.scss',
 })
@@ -180,7 +198,9 @@ export class TripFormComponent implements OnInit {
       if (document.visibilityState === 'visible') this.refreshStartKm();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    this.destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+    this.destroyRef.onDestroy(() =>
+      document.removeEventListener('visibilitychange', onVisibilityChange),
+    );
   }
 
   /** Vuelve a pedir el vehículo y sus viajes al servidor y recalcula el km
@@ -194,7 +214,10 @@ export class TripFormComponent implements OnInit {
       trips: this.tripService.listByVehicle(this.vehicleId, { fresh: true }),
     }).subscribe({
       next: ({ vehicle, trips }) => {
-        this.maxRegisteredKm = trips.reduce((maxKm, t) => Math.max(maxKm, t.end_km), vehicle.current_km);
+        this.maxRegisteredKm = trips.reduce(
+          (maxKm, t) => Math.max(maxKm, t.end_km),
+          vehicle.current_km,
+        );
         if (!this.fillingGap) {
           const previousDefault = this.defaultStartKm;
           this.defaultStartKm = this.maxRegisteredKm;
@@ -273,7 +296,10 @@ export class TripFormComponent implements OnInit {
   private reloadContext(): void {
     this.tripService.listByVehicle(this.vehicleId).subscribe({
       next: (trips) => {
-        this.maxRegisteredKm = trips.reduce((maxKm, t) => Math.max(maxKm, t.end_km), this.maxRegisteredKm);
+        this.maxRegisteredKm = trips.reduce(
+          (maxKm, t) => Math.max(maxKm, t.end_km),
+          this.maxRegisteredKm,
+        );
         this.defaultStartKm = this.maxRegisteredKm;
 
         this.lastOwnTrip.set(latestTripOf(trips, this.auth.getCurrentUser()?.id));

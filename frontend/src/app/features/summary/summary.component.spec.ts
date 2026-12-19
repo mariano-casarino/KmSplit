@@ -17,8 +17,26 @@ function paramMap(params: Record<string, string>) {
 }
 
 const MEMBERS = [
-  { id: 1, user: 1, user_name: 'Marian', user_email: '', user_avatar: '', role: 'owner', is_active: true, joined_at: '' },
-  { id: 2, user: 2, user_name: 'Sofía', user_email: '', user_avatar: '', role: 'member', is_active: true, joined_at: '' },
+  {
+    id: 1,
+    user: 1,
+    user_name: 'Marian',
+    user_email: '',
+    user_avatar: '',
+    role: 'owner',
+    is_active: true,
+    joined_at: '',
+  },
+  {
+    id: 2,
+    user: 2,
+    user_name: 'Sofía',
+    user_email: '',
+    user_avatar: '',
+    role: 'member',
+    is_active: true,
+    joined_at: '',
+  },
 ];
 
 const VEHICLE = {
@@ -48,16 +66,88 @@ const DASHBOARD = {
     members: MEMBERS,
   },
   trips: [
-    { id: 1, vehicle: 3, user: 2, settlement: null, trip_date: '2026-12-02', start_km: 95_905, end_km: 95_954, km_traveled: 49, edited_by: null, created_at: '', updated_at: '' },
-    { id: 2, vehicle: 3, user: 1, settlement: null, trip_date: '2026-12-03', start_km: 95_961, end_km: 95_974, km_traveled: 13, edited_by: null, created_at: '', updated_at: '' },
-    { id: 3, vehicle: 3, user: 2, settlement: null, trip_date: '2026-12-05', start_km: 95_974, end_km: 96_028, km_traveled: 54, edited_by: null, created_at: '', updated_at: '' },
-    { id: 4, vehicle: 3, user: 1, settlement: null, trip_date: '2026-12-06', start_km: 96_028, end_km: 96_066, km_traveled: 38, edited_by: null, created_at: '', updated_at: '' },
+    {
+      id: 1,
+      vehicle: 3,
+      user: 2,
+      settlement: null,
+      trip_date: '2026-12-02',
+      start_km: 95_905,
+      end_km: 95_954,
+      km_traveled: 49,
+      edited_by: null,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 2,
+      vehicle: 3,
+      user: 1,
+      settlement: null,
+      trip_date: '2026-12-03',
+      start_km: 95_961,
+      end_km: 95_974,
+      km_traveled: 13,
+      edited_by: null,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 3,
+      vehicle: 3,
+      user: 2,
+      settlement: null,
+      trip_date: '2026-12-05',
+      start_km: 95_974,
+      end_km: 96_028,
+      km_traveled: 54,
+      edited_by: null,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 4,
+      vehicle: 3,
+      user: 1,
+      settlement: null,
+      trip_date: '2026-12-06',
+      start_km: 96_028,
+      end_km: 96_066,
+      km_traveled: 38,
+      edited_by: null,
+      created_at: '',
+      updated_at: '',
+    },
   ],
   fuel_loads: [
-    { id: 9, vehicle: 3, loaded_by: 2, load_date: '2026-12-02', odometer_km: 95_931, amount: 80008, liters: null, created_at: '' },
+    {
+      id: 9,
+      vehicle: 3,
+      loaded_by: 2,
+      load_date: '2026-12-02',
+      odometer_km: 95_931,
+      amount: 80008,
+      liters: null,
+      created_at: '',
+    },
   ],
   settlements: [
-    { id: 2, vehicle: 3, fuel_load: 9, period_start_km: 95_931, period_end_km: 95_961, total_amount: 80008, unassigned_km: 7, status: 'pendiente', status_updated_by: null, load_date: '2026-12-02', loaded_by: 2, loaded_by_name: 'Sofía', created_at: '', details: [] },
+    {
+      id: 2,
+      vehicle: 3,
+      fuel_load: 9,
+      period_start_km: 95_931,
+      period_end_km: 95_961,
+      total_amount: 80008,
+      unassigned_km: 7,
+      status: 'pendiente',
+      status_updated_by: null,
+      load_date: '2026-12-02',
+      loaded_by: 2,
+      loaded_by_name: 'Sofía',
+      created_at: '',
+      details: [],
+    },
   ],
 };
 
@@ -129,9 +219,7 @@ describe('SummaryComponent (km sin registrar en los últimos 7 días)', () => {
     });
 
     // El falso hueco de 30 km desde el inicio del período ya no aparece.
-    expect(
-      rows.some((row) => row.kind === 'gap' && row.gap.gapStartKm === 95_931),
-    ).toBe(false);
+    expect(rows.some((row) => row.kind === 'gap' && row.gap.gapStartKm === 95_931)).toBe(false);
 
     // La banda va justo después del viaje que arranca en 95.961.
     const before = rows[gapIndex - 1];

@@ -28,7 +28,12 @@
     <div class="group-created">
       <p class="group-created-title">¡Grupo creado! 🎉</p>
       <p class="muted">Compartí este código con quienes quieras sumar al grupo:</p>
-      <button class="invite-code" type="button" (click)="copyInviteCode()" [attr.aria-label]="'Copiar código ' + createdGroup()!.invite_code">
+      <button
+        class="invite-code"
+        type="button"
+        (click)="copyInviteCode()"
+        [attr.aria-label]="'Copiar código ' + createdGroup()!.invite_code"
+      >
         <span class="invite-code-text">{{ createdGroup()!.invite_code }}</span>
         <span class="invite-code-action">{{ codeCopied() ? '✓ Copiado' : '⧉ Copiar' }}</span>
       </button>

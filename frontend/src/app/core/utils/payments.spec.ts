@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { canTogglePaid, paymentNote, pendingAmount } from './payments';
 
-function part(amount_owed: number, paid: boolean, paid_amount: number | null, unassigned_km_share = 0) {
+function part(
+  amount_owed: number,
+  paid: boolean,
+  paid_amount: number | null,
+  unassigned_km_share = 0,
+) {
   return { amount_owed, paid, paid_amount, unassigned_km_share };
 }
 

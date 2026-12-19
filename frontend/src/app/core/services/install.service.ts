@@ -54,10 +54,7 @@ export class InstallService {
     const byMedia =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(display-mode: standalone)').matches;
-    return (
-      byMedia ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true
-    );
+    return byMedia || (navigator as unknown as { standalone?: boolean }).standalone === true;
   }
 
   private detectIos(): boolean {

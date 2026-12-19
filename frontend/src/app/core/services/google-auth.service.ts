@@ -113,16 +113,12 @@ export class GoogleAuthService {
             finish(() => reject(new Error('Google no respondió correctamente.')));
           }
         } else if (win.closed) {
-          finish(() =>
-            reject(new Error('El inicio de sesión con Google fue cancelado.')),
-          );
+          finish(() => reject(new Error('El inicio de sesión con Google fue cancelado.')));
         }
       }, 350);
 
       timeout = setTimeout(() => {
-        finish(() =>
-          reject(new Error('Google tardó demasiado en responder. Intentá de nuevo.')),
-        );
+        finish(() => reject(new Error('Google tardó demasiado en responder. Intentá de nuevo.')));
       }, WAIT_MS);
     });
   }

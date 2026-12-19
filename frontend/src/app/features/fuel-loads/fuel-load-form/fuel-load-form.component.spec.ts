@@ -6,8 +6,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FuelLoadFormComponent } from './fuel-load-form.component';
 
-
-
 function paramMap(params: Record<string, string>) {
   return {
     get: (name: string) => params[name] ?? null,
@@ -52,9 +50,7 @@ describe('FuelLoadFormComponent (edición de fecha)', () => {
     const fixture = TestBed.createComponent(FuelLoadFormComponent);
     fixture.detectChanges();
 
-    const get = http.expectOne(
-      (r) => r.method === 'GET' && r.url.endsWith('/fuel-loads/5/'),
-    );
+    const get = http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/fuel-loads/5/'));
     get.flush({
       id: 5,
       vehicle: 3,
@@ -74,9 +70,7 @@ describe('FuelLoadFormComponent (edición de fecha)', () => {
     fixture.componentInstance.form.controls.load_date.setValue('2026-07-05');
     fixture.componentInstance.submit();
 
-    const patch = http.expectOne(
-      (r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'),
-    );
+    const patch = http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'));
     expect(patch.request.body).toEqual({
       load_date: '2026-07-05',
       odometer_km: 1100,
@@ -245,7 +239,9 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
       );
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.errorMessage()).toBe('Los litros tienen que ser mayores a cero.');
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'Los litros tienen que ser mayores a cero.',
+    );
 
     fixture.componentInstance.submit();
     http
@@ -267,7 +263,10 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
     http
       .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
       .flush(
-        { detail: 'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.' },
+        {
+          detail:
+            'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
+        },
         { status: 409, statusText: 'Conflict' },
       );
     fixture.detectChanges();
@@ -279,7 +278,11 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
     http
       .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
       .flush(
-        { odometer_km: ['Se registró otra carga al mismo tiempo. Actualizá la pantalla y probá de nuevo.'] },
+        {
+          odometer_km: [
+            'Se registró otra carga al mismo tiempo. Actualizá la pantalla y probá de nuevo.',
+          ],
+        },
         { status: 409, statusText: 'Conflict' },
       );
     fixture.detectChanges();
@@ -295,10 +298,15 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
     fixture.componentInstance.submit();
     http
       .expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/fuel-loads/5/'))
-      .flush({ detail: 'No tiene permiso para realizar esta acción.' }, { status: 403, statusText: 'Forbidden' });
+      .flush(
+        { detail: 'No tiene permiso para realizar esta acción.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.errorMessage()).toBe('No pudimos guardar la carga. Revisá los datos.');
+    expect(fixture.componentInstance.errorMessage()).toBe(
+      'No pudimos guardar la carga. Revisá los datos.',
+    );
     drain();
   });
 

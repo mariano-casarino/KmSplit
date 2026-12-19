@@ -18,7 +18,9 @@ describe('VehicleCreateComponent', () => {
       .flush([{ id: 7, name: 'Familia', members: [] }]);
     fixture.detectChanges();
 
-    const input = (fixture.nativeElement as HTMLElement).querySelector('input[formControlName="current_km"]');
+    const input = (fixture.nativeElement as HTMLElement).querySelector(
+      'input[formControlName="current_km"]',
+    );
     expect(input?.getAttribute('inputmode')).toBe('numeric');
   });
 });

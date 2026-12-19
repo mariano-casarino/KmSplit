@@ -4,7 +4,12 @@
     <h1>Cargas</h1>
     <span class="header-actions">
       <app-notifications-bell />
-      <a class="icon-btn" routerLink="/perfil" [queryParams]="{ back: profileBack }" aria-label="Ver mi perfil">
+      <a
+        class="icon-btn"
+        routerLink="/perfil"
+        [queryParams]="{ back: profileBack }"
+        aria-label="Ver mi perfil"
+      >
         <svg
           width="20"
           height="20"
@@ -25,7 +30,9 @@
 
   <p class="page-desc">
     @if (showFullDesc()) {
-      En esta parte vas a poder encontrar todas las liquidaciones, que son lo que se genera luego de registrar una carga de combustible. Ahí vas a encontrar el detalle de lo que debe pagar cada integrante, kilómetros recorridos en ese período, km repartidos y mucha más información.
+      En esta parte vas a poder encontrar todas las liquidaciones, que son lo que se genera luego de
+      registrar una carga de combustible. Ahí vas a encontrar el detalle de lo que debe pagar cada
+      integrante, kilómetros recorridos en ese período, km repartidos y mucha más información.
     } @else {
       Todas las liquidaciones con el saldo a pagar y el detalle de cada período.
     }
@@ -63,14 +70,19 @@
                   <span class="settlement-label">{{ settlementLabel(s) }}</span>
                 </span>
               </span>
-              <span class="card-chevron" aria-hidden="true">{{ isExpanded(s.id) ? '▾' : '▸' }}</span>
+              <span class="card-chevron" aria-hidden="true">{{
+                isExpanded(s.id) ? '▾' : '▸'
+              }}</span>
             </button>
 
             @if (isExpanded(s.id)) {
               <div class="card-body">
                 <div class="settlement-summary">
                   <p class="muted">Período</p>
-                  <p class="settlement-period">{{ s.period_start_km | argNumber }} → {{ s.period_end_km | argNumber }} = <strong> {{ periodKm(s) | argNumber }} km</strong></p>
+                  <p class="settlement-period">
+                    {{ s.period_start_km | argNumber }} → {{ s.period_end_km | argNumber }} =
+                    <strong> {{ periodKm(s) | argNumber }} km</strong>
+                  </p>
 
                   <div class="summary-grid">
                     <div>
@@ -86,32 +98,51 @@
                   <div class="summary-grid">
                     <div>
                       <p class="muted">Litros cargados</p>
-                      <p class="summary-value">{{ fuelLoadFor(s)?.liters ? (fuelLoadFor(s)!.liters | argNumber: 'decimal') : 'x' }} l</p>
+                      <p class="summary-value">
+                        {{
+                          fuelLoadFor(s)?.liters
+                            ? (fuelLoadFor(s)!.liters | argNumber: 'decimal')
+                            : 'x'
+                        }}
+                        l
+                      </p>
                     </div>
                     <div>
                       <p class="muted">Precio combustible</p>
-                      <p class="summary-value">{{ pricePerLiter(s) ? ('$' + (pricePerLiter(s) | argNumber: 'money') + '/l') : 'x' }}</p>
+                      <p class="summary-value">
+                        {{
+                          pricePerLiter(s)
+                            ? '$' + (pricePerLiter(s) | argNumber: 'money') + '/l'
+                            : 'x'
+                        }}
+                      </p>
                     </div>
                   </div>
 
                   <div class="summary-grid">
                     <div>
                       <p class="muted">Rendimiento (km/l)</p>
-                      <p class="summary-value">{{ kmPerLiter(s) ? (kmPerLiter(s) | argNumber: 'decimal') + ' km/l' : 'x' }}</p>
+                      <p class="summary-value">
+                        {{ kmPerLiter(s) ? (kmPerLiter(s) | argNumber: 'decimal') + ' km/l' : 'x' }}
+                      </p>
                     </div>
-                
                   </div>
 
                   <div class="status-row">
                     @if (canManage(s)) {
                       <div class="manage-actions">
                         <button class="edit-btn" type="button" (click)="editLoad(s)">Editar</button>
-                        <button class="delete-btn" type="button" (click)="confirmDelete(s)">Eliminar</button>
+                        <button class="delete-btn" type="button" (click)="confirmDelete(s)">
+                          Eliminar
+                        </button>
                       </div>
                     }
                     <div class="status-line">
                       <span class="status-badge" [class.paid]="unpaidNames(s).length === 0">
-                        {{ unpaidNames(s).length === 0 ? '✅ Pagado' : '⏳ Pendiente' }}{{ unpaidNames(s).length > 0 ? ' (' + unpaidNames(s).join(', ') + ')' : '' }}
+                        {{ unpaidNames(s).length === 0 ? '✅ Pagado' : '⏳ Pendiente'
+                        }}{{
+                          unpaidNames(s).length > 0 ? ' (' + unpaidNames(s).join(', ') + ')' : ''
+                        }}
                       </span>
                     </div>
                   </div>
@@ -132,17 +163,25 @@
                           }
                         </span>
                         <div class="detail-amount-row">
-                          <span class="detail-amount">${{ detail.amount_owed | argNumber: 'money' }}</span>
+                          <span class="detail-amount"
+                            >${{ detail.amount_owed | argNumber: 'money' }}</span
+                          >
                           @if (canMarkPaid(s) && canTogglePaid(detail)) {
                             <button
                               class="paid-checkbox"
                               type="button"
                               [class.checked]="detail.paid"
                               [disabled]="markingPaidId() === detail.id"
-                              (click)="markDetailPaid(s, detail.id, !detail.paid); $event.stopPropagation()"
-                              [attr.aria-label]="detail.paid ? 'Marcar como no pagado' : 'Marcar como pagado'"
+                              (click)="
+                                markDetailPaid(s, detail.id, !detail.paid); $event.stopPropagation()
+                              "
+                              [attr.aria-label]="
+                                detail.paid ? 'Marcar como no pagado' : 'Marcar como pagado'
+                              "
                             >
-                              @if (detail.paid) { ✓ }
+                              @if (detail.paid) {
+                                ✓
+                              }
                             </button>
                           } @else if (canMarkPaid(s)) {
                             <span class="paid-checkbox checked" aria-hidden="true">✓</span>
@@ -154,7 +193,9 @@
                         @if (detail.unassigned_km_share > 0) {
                           + {{ detail.unassigned_km_share | argNumber: 'decimal' }} km del reparto
                         }
-                        = {{ detail.km_driven | argNumber: 'decimal' }} km ({{ detail.percentage | argNumber: 'decimal' }}%)
+                        = {{ detail.km_driven | argNumber: 'decimal' }} km ({{
+                          detail.percentage | argNumber: 'decimal'
+                        }}%)
                       </p>
                       @if (paymentNote(detail); as note) {
                         <p class="payment-note">{{ note }}</p>

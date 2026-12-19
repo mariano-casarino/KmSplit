@@ -7,7 +7,9 @@ import { Group } from '../models/group.model';
  * de la carga (conserva su parte) o quien manejó en el período sin ser
  * integrante (paga solo sus km). Al lado de su nombre se aclara.
  */
-export function activeMemberIds(group: Pick<Group, 'members'> | null | undefined): Set<number> | null {
+export function activeMemberIds(
+  group: Pick<Group, 'members'> | null | undefined,
+): Set<number> | null {
   if (!group) return null;
   return new Set(group.members.filter((m) => m.is_active).map((m) => m.user));
 }

@@ -13,7 +13,7 @@
     @if (kmGaps().length > 0) {
       <div class="gaps-section">
         <div class="gaps-header">
-          <p class="gaps-title"> Km sin registrar </p>
+          <p class="gaps-title">Km sin registrar</p>
           <span class="gaps-indicator" aria-hidden="true"></span>
         </div>
         <p class="gaps-summary">{{ gapsSummary() }}</p>
@@ -22,10 +22,12 @@
             <div class="gap-item">
               <div class="gap-main">
                 <p class="gap-range">
-                  <strong>{{ gap.gapStartKm | argNumber }}</strong> → <strong>{{ gap.gapEndKm | argNumber }}</strong> km
+                  <strong>{{ gap.gapStartKm | argNumber }}</strong> →
+                  <strong>{{ gap.gapEndKm | argNumber }}</strong> km
                 </p>
                 <p class="gap-context muted">
-                  {{ gap.before }} → {{ gap.after }} · {{ gap.gapSize | argNumber }} km sin registrar
+                  {{ gap.before }} → {{ gap.after }} · {{ gap.gapSize | argNumber }} km sin
+                  registrar
                 </p>
               </div>
               <button class="gap-action" type="button" (click)="onGapClick(gap)">
@@ -43,13 +45,28 @@
     }
 
     <div class="tabs">
-      <button class="tab" type="button" [class.active]="filter() === 'todos'" (click)="setFilter('todos')">
+      <button
+        class="tab"
+        type="button"
+        [class.active]="filter() === 'todos'"
+        (click)="setFilter('todos')"
+      >
         Todos
       </button>
-      <button class="tab" type="button" [class.active]="filter() === 'viajes'" (click)="setFilter('viajes')">
+      <button
+        class="tab"
+        type="button"
+        [class.active]="filter() === 'viajes'"
+        (click)="setFilter('viajes')"
+      >
         Viajes
       </button>
-      <button class="tab" type="button" [class.active]="filter() === 'cargas'" (click)="setFilter('cargas')">
+      <button
+        class="tab"
+        type="button"
+        [class.active]="filter() === 'cargas'"
+        (click)="setFilter('cargas')"
+      >
         Cargas
       </button>
     </div>

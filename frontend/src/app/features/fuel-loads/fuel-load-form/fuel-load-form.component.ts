@@ -18,7 +18,14 @@ import { BackButtonComponent } from '../../../shared/back-button/back-button.com
   selector: 'app-fuel-load-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, BottomNavComponent, NotificationsBellComponent, BackButtonComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    BottomNavComponent,
+    NotificationsBellComponent,
+    BackButtonComponent,
+  ],
   templateUrl: './fuel-load-form.component.html',
   styleUrl: './fuel-load-form.component.scss',
 })

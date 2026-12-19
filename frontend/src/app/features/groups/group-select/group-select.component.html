@@ -2,7 +2,12 @@
   <div class="group-header">
     <h1>¿Dónde vamos a cargar tus km hoy?</h1>
     <div class="auth-actions">
-      <a class="icon-btn" routerLink="/perfil" [queryParams]="{ from: 'grupos' }" aria-label="Ver mi perfil">
+      <a
+        class="icon-btn"
+        routerLink="/perfil"
+        [queryParams]="{ from: 'grupos' }"
+        aria-label="Ver mi perfil"
+      >
         <svg
           width="20"
           height="20"
@@ -36,11 +41,23 @@
           [class.selecting]="selectingId() === group.id"
           (click)="selectGroup(group)"
         >
-          <span class="group-avatar-wrap" (click)="$event.stopPropagation(); openPhotoEditor(group)">
+          <span
+            class="group-avatar-wrap"
+            (click)="$event.stopPropagation(); openPhotoEditor(group)"
+          >
             <app-avatar [display]="group.name" [photoUrl]="group.avatar_url" size="md" />
             <span class="group-avatar-edit" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                />
                 <circle cx="12" cy="13" r="4" />
               </svg>
             </span>
@@ -48,8 +65,8 @@
           <div class="group-info">
             <p class="group-name">{{ group.name }}</p>
             <p class="muted group-meta">
-              {{ memberCount(group) }} integrante{{ memberCount(group) === 1 ? '' : 's' }}
-              · {{ myRole(group) }}
+              {{ memberCount(group) }} integrante{{ memberCount(group) === 1 ? '' : 's' }} ·
+              {{ myRole(group) }}
             </p>
           </div>
           @if (isActive(group)) {
@@ -70,7 +87,12 @@
 
 @if (photoEditor(); as group) {
   <div class="group-photo-overlay" (click)="closePhotoEditor()">
-    <div class="group-photo-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div
+      class="group-photo-card"
+      role="dialog"
+      aria-modal="true"
+      (click)="$event.stopPropagation()"
+    >
       <h2>{{ group.name }}</h2>
       <div class="group-photo-preview">
         <app-avatar
@@ -118,9 +140,7 @@
         </button>
       }
 
-      <button class="btn btn-secondary" type="button" (click)="closePhotoEditor()">
-        Cerrar
-      </button>
+      <button class="btn btn-secondary" type="button" (click)="closePhotoEditor()">Cerrar</button>
     </div>
   </div>
 }

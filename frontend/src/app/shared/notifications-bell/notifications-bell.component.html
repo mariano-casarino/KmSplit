@@ -3,7 +3,9 @@
     class="icon-btn bell-button"
     type="button"
     (click)="toggle()"
-    [attr.aria-label]="unreadCount() > 0 ? unreadCount() + ' notificaciones sin leer' : 'Notificaciones'"
+    [attr.aria-label]="
+      unreadCount() > 0 ? unreadCount() + ' notificaciones sin leer' : 'Notificaciones'
+    "
   >
     <svg
       width="20"
@@ -60,11 +62,7 @@
       } @else {
         <ul class="panel-list">
           @for (item of visibleItems(); track item.id) {
-            <li
-              class="notif-item"
-              [class.unread]="!item.is_read"
-              (click)="openItem(item)"
-            >
+            <li class="notif-item" [class.unread]="!item.is_read" (click)="openItem(item)">
               <span class="notif-icon">{{ item.kind === 'fuel' ? '⛽' : '📍' }}</span>
               <span class="notif-body">
                 <span class="notif-msg">{{ item.message }}</span>

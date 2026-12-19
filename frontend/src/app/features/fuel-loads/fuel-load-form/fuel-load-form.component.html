@@ -5,7 +5,12 @@
       <h1>Editar carga</h1>
       <span class="header-actions">
         <app-notifications-bell />
-        <a class="icon-btn" routerLink="/perfil" [queryParams]="{ back: profileBack }" aria-label="Ver mi perfil">
+        <a
+          class="icon-btn"
+          routerLink="/perfil"
+          [queryParams]="{ back: profileBack }"
+          aria-label="Ver mi perfil"
+        >
           <svg
             width="20"
             height="20"
@@ -27,7 +32,12 @@
       <h1>Registrar carga</h1>
       <span class="header-actions">
         <app-notifications-bell />
-        <a class="icon-btn" routerLink="/perfil" [queryParams]="{ back: profileBack }" aria-label="Ver mi perfil">
+        <a
+          class="icon-btn"
+          routerLink="/perfil"
+          [queryParams]="{ back: profileBack }"
+          aria-label="Ver mi perfil"
+        >
           <svg
             width="20"
             height="20"
@@ -55,95 +65,106 @@
   @if (editLoading()) {
     <p class="muted">Cargando...</p>
   } @else {
-  <form [formGroup]="form" (ngSubmit)="submit()" class="fuel-form">
-    <div class="fuel-field">
-      <label class="fuel-label" for="load_date">Fecha</label>
-      <div class="fuel-field-input">
-        <input id="load_date" class="field" type="date" formControlName="load_date" />
-        @if (form.controls.load_date.invalid && form.controls.load_date.touched) {
-          <p class="field-error">Elegí la fecha de la carga.</p>
-        }
+    <form [formGroup]="form" (ngSubmit)="submit()" class="fuel-form">
+      <div class="fuel-field">
+        <label class="fuel-label" for="load_date">Fecha</label>
+        <div class="fuel-field-input">
+          <input id="load_date" class="field" type="date" formControlName="load_date" />
+          @if (form.controls.load_date.invalid && form.controls.load_date.touched) {
+            <p class="field-error">Elegí la fecha de la carga.</p>
+          }
+        </div>
       </div>
-    </div>
 
-    <div class="fuel-field">
-      <label class="fuel-label" for="odometer_km">Km odómetro</label>
-      <div class="fuel-field-input">
-        <input id="odometer_km" class="field" type="number" inputmode="numeric" formControlName="odometer_km" placeholder="Km del odómetro" />
-        @if (form.controls.odometer_km.invalid && form.controls.odometer_km.touched) {
-          <p class="field-error">Ingresá el km del odómetro.</p>
-        }
+      <div class="fuel-field">
+        <label class="fuel-label" for="odometer_km">Km odómetro</label>
+        <div class="fuel-field-input">
+          <input
+            id="odometer_km"
+            class="field"
+            type="number"
+            inputmode="numeric"
+            formControlName="odometer_km"
+            placeholder="Km del odómetro"
+          />
+          @if (form.controls.odometer_km.invalid && form.controls.odometer_km.touched) {
+            <p class="field-error">Ingresá el km del odómetro.</p>
+          }
+        </div>
       </div>
-    </div>
 
-    <div class="fuel-field">
-      <label class="fuel-label" for="amount">Monto ($)</label>
-      <div class="fuel-field-input">
-        <input
-          id="amount"
-          class="field"
-          type="number"
-          formControlName="amount"
-          placeholder="Monto total"
-          step="0.01"
-        />
-        @if (form.controls.amount.touched && form.controls.amount.hasError('required')) {
-          <p class="field-error">Ingresá el monto.</p>
-        } @else if (form.controls.amount.touched && form.controls.amount.hasError('min')) {
-          <p class="field-error">El monto tiene que ser mayor a cero.</p>
-        }
+      <div class="fuel-field">
+        <label class="fuel-label" for="amount">Monto ($)</label>
+        <div class="fuel-field-input">
+          <input
+            id="amount"
+            class="field"
+            type="number"
+            formControlName="amount"
+            placeholder="Monto total"
+            step="0.01"
+          />
+          @if (form.controls.amount.touched && form.controls.amount.hasError('required')) {
+            <p class="field-error">Ingresá el monto.</p>
+          } @else if (form.controls.amount.touched && form.controls.amount.hasError('min')) {
+            <p class="field-error">El monto tiene que ser mayor a cero.</p>
+          }
+        </div>
       </div>
-    </div>
 
-    <div class="fuel-field">
-      <label class="fuel-label" for="liters">Litros</label>
-      <div class="fuel-field-input">
-        <input
-          id="liters"
-          class="field"
-          type="number"
-          formControlName="liters"
-          placeholder="Opcional"
-          step="0.01"
-        />
-        @if (form.controls.liters.touched && form.controls.liters.hasError('min')) {
-          <p class="field-error">Los litros tienen que ser mayores a cero.</p>
-        }
+      <div class="fuel-field">
+        <label class="fuel-label" for="liters">Litros</label>
+        <div class="fuel-field-input">
+          <input
+            id="liters"
+            class="field"
+            type="number"
+            formControlName="liters"
+            placeholder="Opcional"
+            step="0.01"
+          />
+          @if (form.controls.liters.touched && form.controls.liters.hasError('min')) {
+            <p class="field-error">Los litros tienen que ser mayores a cero.</p>
+          }
+        </div>
       </div>
-    </div>
 
-    <div class="banner-alert banner-info">
-      <span class="banner-title">{{ isEdit ? 'Edición de carga' : 'Reparto automático' }}</span>
-      <span class="banner-text">
-        {{ isEdit ? 'Al guardar se actualiza el reparto de esta carga.' : 'Se calcula automáticamente desde la última carga.' }}
-      </span>
-    </div>
+      <div class="banner-alert banner-info">
+        <span class="banner-title">{{ isEdit ? 'Edición de carga' : 'Reparto automático' }}</span>
+        <span class="banner-text">
+          {{
+            isEdit
+              ? 'Al guardar se actualiza el reparto de esta carga.'
+              : 'Se calcula automáticamente desde la última carga.'
+          }}
+        </span>
+      </div>
 
-    @if (errorMessage()) {
-      <p class="field-error">{{ errorMessage() }}</p>
-    }
+      @if (errorMessage()) {
+        <p class="field-error">{{ errorMessage() }}</p>
+      }
 
-    @if (successMessage()) {
-      <p class="success-message">{{ successMessage() }}</p>
-    }
+      @if (successMessage()) {
+        <p class="success-message">{{ successMessage() }}</p>
+      }
 
-    @if (!successMessage()) {
-      <button
-        class="btn submit-btn"
-        type="submit"
-        [class.btn-success]="saveSuccess()"
-        [disabled]="loading() || editLoading() || saveSuccess()"
-      >
-        @if (saveSuccess()) {
-          Cambio guardado
-        } @else if (loading()) {
-          Guardando...
-        } @else {
-          {{ isEdit ? 'Guardar cambios' : 'Guardar carga' }}
-        }
-      </button>
-    }
-  </form>
+      @if (!successMessage()) {
+        <button
+          class="btn submit-btn"
+          type="submit"
+          [class.btn-success]="saveSuccess()"
+          [disabled]="loading() || editLoading() || saveSuccess()"
+        >
+          @if (saveSuccess()) {
+            Cambio guardado
+          } @else if (loading()) {
+            Guardando...
+          } @else {
+            {{ isEdit ? 'Guardar cambios' : 'Guardar carga' }}
+          }
+        </button>
+      }
+    </form>
   }
 
   @if (!isEdit) {
@@ -157,12 +178,10 @@
       } @else {
         <div class="settlement-list">
           @for (settlement of visibleSettlements; track settlement.id) {
-            <button
-              class="settlement-row"
-              type="button"
-              (click)="goToSettlement(settlement.id)"
-            >
-              <span class="settlement-status">{{ isSettlementPaid(settlement) ? '✅' : '⏳' }}</span>
+            <button class="settlement-row" type="button" (click)="goToSettlement(settlement.id)">
+              <span class="settlement-status">{{
+                isSettlementPaid(settlement) ? '✅' : '⏳'
+              }}</span>
               <span class="settlement-label">{{ settlementLabel(settlement) }}</span>
               <span class="edit-hint">👁️</span>
             </button>

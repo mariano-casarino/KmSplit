@@ -188,9 +188,7 @@ export function estimateOpenPeriod(input: FuelEstimateInput): OpenPeriodFuelEsti
   const shareCount = splitUserIds.size || 1;
 
   const perKmCost =
-    kmPerLiter !== null && pricePerLiter !== null
-      ? pricePerLiter / kmPerLiter
-      : (costPerKm ?? 0);
+    kmPerLiter !== null && pricePerLiter !== null ? pricePerLiter / kmPerLiter : (costPerKm ?? 0);
 
   const members: MemberFuelEstimate[] = activeUserIds.map((userId) => {
     const km = registeredByUser.get(userId) ?? 0;

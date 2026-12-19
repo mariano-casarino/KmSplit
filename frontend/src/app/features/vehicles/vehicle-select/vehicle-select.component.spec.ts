@@ -54,7 +54,9 @@ describe('VehicleSelectComponent: aviso al salir del grupo (M-13)', () => {
 
   function render(data: Group) {
     const fixture = TestBed.createComponent(VehicleSelectComponent);
-    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano', email: 'mariano@test.com' });
+    http
+      .expectOne((r) => r.url.endsWith('/auth/me/'))
+      .flush({ id: 1, name: 'Mariano', email: 'mariano@test.com' });
     http.expectOne((r) => r.url.endsWith('/groups/7/')).flush(data);
     http.expectOne((r) => r.url.endsWith('/vehicles/')).flush([]);
     fixture.detectChanges();
@@ -85,7 +87,9 @@ describe('VehicleSelectComponent: aviso al salir del grupo (M-13)', () => {
 
     component.requestLeaveGroup(data);
 
-    expect(component.leaveWarning()).toBe('Como sos el dueño, el grupo quedará a cargo del integrante más antiguo.');
+    expect(component.leaveWarning()).toBe(
+      'Como sos el dueño, el grupo quedará a cargo del integrante más antiguo.',
+    );
   });
 });
 
@@ -111,7 +115,9 @@ describe('VehicleSelectComponent: qué queda guardado después de salir del grup
   function leaveGroup(vehicles: ReturnType<typeof vehicle>[]) {
     const data = group([member(1, 'owner'), member(2, 'member')]);
     const fixture = TestBed.createComponent(VehicleSelectComponent);
-    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano', email: 'mariano@test.com' });
+    http
+      .expectOne((r) => r.url.endsWith('/auth/me/'))
+      .flush({ id: 1, name: 'Mariano', email: 'mariano@test.com' });
     http.expectOne((r) => r.url.endsWith('/groups/7/')).flush(data);
     http.expectOne((r) => r.url.endsWith('/vehicles/')).flush(vehicles);
     fixture.detectChanges();
@@ -119,7 +125,9 @@ describe('VehicleSelectComponent: qué queda guardado después de salir del grup
     const component = fixture.componentInstance;
     component.requestLeaveGroup(data);
     component.confirmLeaveGroup();
-    http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/groups/7/leave/')).flush({ detail: 'Saliste del grupo.' });
+    http
+      .expectOne((r) => r.method === 'POST' && r.url.endsWith('/groups/7/leave/'))
+      .flush({ detail: 'Saliste del grupo.' });
   }
 
   it('descarta el último vehículo si era de ese grupo', () => {

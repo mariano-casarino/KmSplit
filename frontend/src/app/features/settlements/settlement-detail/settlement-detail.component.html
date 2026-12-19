@@ -13,13 +13,20 @@
     <div class="settlement-summary">
       @if (settlement()!.loaded_by_name) {
         <p class="muted">
-          Carga registrada por <strong>{{ settlement()!.loaded_by_name }}</strong> 
-          @if (settlement()!.load_date) { · {{ formatDate(settlement()!.load_date) }} }
+          Carga registrada por <strong>{{ settlement()!.loaded_by_name }}</strong>
+          @if (settlement()!.load_date) {
+            · {{ formatDate(settlement()!.load_date) }}
+          }
         </p>
-      }<br>
+      }
+      <br />
 
       <p class="muted">Período</p>
-      <p class="settlement-period">{{ settlement()!.period_start_km | argNumber }} → {{ settlement()!.period_end_km | argNumber }} = <strong> {{ periodKm() | argNumber }} km </strong> </p>
+      <p class="settlement-period">
+        {{ settlement()!.period_start_km | argNumber }} →
+        {{ settlement()!.period_end_km | argNumber }} =
+        <strong> {{ periodKm() | argNumber }} km </strong>
+      </p>
 
       <div class="summary-grid">
         <div>
@@ -35,18 +42,24 @@
       <div class="summary-grid">
         <div>
           <p class="muted">Litros cargados</p>
-          <p class="summary-value">{{ fuelLoad()?.liters ? (fuelLoad()!.liters | argNumber: 'decimal') : 'x' }} l</p>
+          <p class="summary-value">
+            {{ fuelLoad()?.liters ? (fuelLoad()!.liters | argNumber: 'decimal') : 'x' }} l
+          </p>
         </div>
         <div>
           <p class="muted">Precio combustible</p>
-          <p class="summary-value">{{ pricePerLiter() ? ('$' + (pricePerLiter() | argNumber: 'money') + '/l') : 'x' }}</p>
+          <p class="summary-value">
+            {{ pricePerLiter() ? '$' + (pricePerLiter() | argNumber: 'money') + '/l' : 'x' }}
+          </p>
         </div>
       </div>
 
       <div class="summary-grid">
         <div>
           <p class="muted">Rendimiento (km/l)</p>
-          <p class="summary-value">{{ kmPerLiter() ? (kmPerLiter() | argNumber: 'decimal') + ' km/l' : 'x' }}</p>
+          <p class="summary-value">
+            {{ kmPerLiter() ? (kmPerLiter() | argNumber: 'decimal') + ' km/l' : 'x' }}
+          </p>
         </div>
         <div></div>
       </div>
@@ -60,7 +73,8 @@
         }
         <div class="status-line">
           <span class="status-badge" [class.paid]="unpaidNames().length === 0">
-            {{ unpaidNames().length === 0 ? '✅ Pagado' : '⏳ Pendiente' }}{{ unpaidNames().length > 0 ? ' (' + unpaidNames().join(', ') + ')' : '' }}
+            {{ unpaidNames().length === 0 ? '✅ Pagado' : '⏳ Pendiente'
+            }}{{ unpaidNames().length > 0 ? ' (' + unpaidNames().join(', ') + ')' : '' }}
           </span>
         </div>
       </div>
@@ -91,7 +105,9 @@
                   (click)="markDetailPaid(detail.id, !detail.paid)"
                   [attr.aria-label]="detail.paid ? 'Marcar como no pagado' : 'Marcar como pagado'"
                 >
-                  @if (detail.paid) { ✓ }
+                  @if (detail.paid) {
+                    ✓
+                  }
                 </button>
               } @else if (canMarkPaid()) {
                 <span class="paid-checkbox checked" aria-hidden="true">✓</span>
@@ -103,7 +119,9 @@
             @if (detail.unassigned_km_share > 0) {
               + {{ detail.unassigned_km_share | argNumber: 'decimal' }} km del reparto
             }
-            = {{ detail.km_driven | argNumber: 'decimal' }} km ({{ detail.percentage | argNumber: 'decimal' }}%)
+            = {{ detail.km_driven | argNumber: 'decimal' }} km ({{
+              detail.percentage | argNumber: 'decimal'
+            }}%)
           </p>
           @if (paymentNote(detail); as note) {
             <p class="payment-note">{{ note }}</p>

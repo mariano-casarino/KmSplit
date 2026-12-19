@@ -4,7 +4,12 @@
     <h1>{{ vehicle()?.name ?? 'Vehículo' }}</h1>
     <span class="header-actions">
       <app-notifications-bell />
-      <a class="icon-btn" routerLink="/perfil" [queryParams]="{ back: profileBack }" aria-label="Ver mi perfil">
+      <a
+        class="icon-btn"
+        routerLink="/perfil"
+        [queryParams]="{ back: profileBack }"
+        aria-label="Ver mi perfil"
+      >
         <svg
           width="20"
           height="20"
@@ -132,7 +137,9 @@
       <span class="action-icon action-icon-money">$</span>
       <span>
         <span class="action-title">Liquidaciones</span>
-        <span class="action-subtitle">Saldo a pagar: ${{ saldoAPagar() | argNumber: 'money' }}</span>
+        <span class="action-subtitle"
+          >Saldo a pagar: ${{ saldoAPagar() | argNumber: 'money' }}</span
+        >
       </span>
     </a>
 

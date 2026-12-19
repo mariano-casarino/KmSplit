@@ -1,6 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -80,7 +87,10 @@ export class VehicleHomeComponent implements OnInit {
     // dashboard() trae vehicle + group + settlements en 1 request (y más);
     // fetchMe es resiliente: si falla, el inicio igual se muestra.
     forkJoin({
-      user: this.auth.fetchMe().pipe(retryTransient(3), catchError(() => of(null))),
+      user: this.auth.fetchMe().pipe(
+        retryTransient(3),
+        catchError(() => of(null)),
+      ),
       dashboard: this.vehicleService.dashboard(this.vehicleId).pipe(retryTransient(3)),
     }).subscribe({
       next: ({ user, dashboard }) => {
@@ -163,15 +173,11 @@ export class VehicleHomeComponent implements OnInit {
       next: (updated) => {
         this.vehicle.set(updated);
         this.photoSaving.set(false);
-        this.photoMessage.set(
-          photoUrl ? 'Foto actualizada.' : 'Foto quitada.',
-        );
+        this.photoMessage.set(photoUrl ? 'Foto actualizada.' : 'Foto quitada.');
       },
       error: (err) => {
         this.photoSaving.set(false);
-        this.photoMessage.set(
-          err.error?.photo_url?.[0] ?? 'No pudimos guardar la foto.',
-        );
+        this.photoMessage.set(err.error?.photo_url?.[0] ?? 'No pudimos guardar la foto.');
       },
     });
   }
