@@ -142,8 +142,8 @@ def test_a_recalculation_between_mark_and_unmark(family, unpaid_with_money):
 
 
 def test_a_part_marked_from_nothing_goes_back_to_nothing(family, period):  # noqa: F811
-    """Sin pago previo (y en las 40 de producción tildadas antes del deploy, que
-    no tienen nada guardado), destildar la deja sin pagar y sin monto."""
+    """Sin pago previo (o tildada antes de que se guardara el estado anterior, así
+    que no hay nada para restaurar), destildar la deja sin pagar y sin monto."""
     settlement, lucia = period["settlement"], family["admin"]
 
     mark(loader_client(family), settlement, part(settlement, lucia), False)
