@@ -130,7 +130,7 @@ def assert_consistent(vehicle):
         .order_by("period_start_km")
         .values_list("id", "period_start_km", "period_end_km", "total_amount")
     )
-    for (_, _, prev_end, _), (_, start, _, _) in zip(periods, periods[1:]):
+    for (_, _, prev_end, _), (_, start, _, _) in zip(periods, periods[1:], strict=False):
         assert start == prev_end, periods
     vehicle.refresh_from_db()
     if periods:

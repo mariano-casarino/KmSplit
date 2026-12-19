@@ -86,7 +86,6 @@ class TestPasswordResetRequest:
     def test_request_uses_brevo_api_when_configured(self, test_user, settings, monkeypatch):
         settings.BREVO_API_KEY = "xkeysib-test"
         sent = {}
-        status = {"value": 201}
 
         def fake_urlopen(request, timeout):
             sent["payload"] = json.loads(request.data)

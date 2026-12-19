@@ -285,7 +285,9 @@ class SettlementDetail(models.Model):
         max_digits=8,
         decimal_places=2,
         editable=False,
-        help_text="registered_km + unassigned_km_share, usado para el %. Lo calcula core/services.py",
+        help_text=(
+            "registered_km + unassigned_km_share, usado para el %. Lo calcula core/services.py"
+        ),
     )
     percentage = models.DecimalField(max_digits=5, decimal_places=2)
     amount_owed = models.DecimalField(max_digits=12, decimal_places=2)

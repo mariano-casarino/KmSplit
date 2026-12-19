@@ -81,7 +81,7 @@ def _delete_without_history(instance, vehicles, message):
     try:
         instance.delete()
     except models.ProtectedError:
-        raise Conflict(message)
+        raise Conflict(message) from None
 
 
 class LockVehicleOnWriteMixin:
@@ -686,7 +686,8 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
                     allowed_ranges.append(
                         (last_settlement.period_start_km, last_settlement.period_end_km)
                     )
-                    # Mantener solo notificaciones relacionadas a viajes/cargas dentro de esos rangos
+                    # Mantener solo notificaciones relacionadas a viajes/cargas dentro de
+                    # esos rangos
                     # Las notificaciones guardan vehicle_id; cruzamos con viajes/cargas
                     trip_ids_in_range = set(
                         Trip.objects.filter(vehicle=vehicle)
@@ -709,7 +710,8 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
                         )
                         .values_list("id", flat=True)
                     )
-                    # Más simple: incluir todo lo creado después del inicio del último período cerrado
+                    # Más simple: incluir todo lo creado después del inicio del último
+                    # período cerrado
                     qs = qs.filter(
                         models.Q(record_id__in=trip_ids_in_range, kind="trip")
                         | models.Q(record_id__in=fuel_ids_in_range, kind="fuel")

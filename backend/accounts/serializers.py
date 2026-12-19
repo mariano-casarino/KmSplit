@@ -26,7 +26,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         try:
             validate_password(value)
         except DjangoValidationError as exc:
-            raise serializers.ValidationError(list(exc.messages))
+            raise serializers.ValidationError(list(exc.messages)) from exc
         return value
 
     def validate(self, attrs):
@@ -85,7 +85,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         try:
             validate_password(value, user=self.context["user"])
         except DjangoValidationError as exc:
-            raise serializers.ValidationError(list(exc.messages))
+            raise serializers.ValidationError(list(exc.messages)) from exc
         return value
 
     def validate(self, attrs):

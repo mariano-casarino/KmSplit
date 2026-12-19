@@ -55,7 +55,7 @@ def test_un_error_500_queda_escrito_en_la_consola(monkeypatch, settings):
         client.force_authenticate(user)
         response = client.get("/api/notifications/")
     finally:
-        for handler, stream in zip(handlers, previous):
+        for handler, stream in zip(handlers, previous, strict=False):
             handler.setStream(stream)
 
     assert response.status_code == 500

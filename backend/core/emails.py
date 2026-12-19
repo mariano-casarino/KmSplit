@@ -47,6 +47,11 @@ def _heading(text: str) -> str:
     )
 
 
+_BUTTON_LABEL_STYLE = (
+    f"color:{WHITE};font-family:Segoe UI,Roboto,Arial,sans-serif;font-size:16px;font-weight:600;"
+)
+
+
 def _button(label: str, url: str) -> str:
     """Botón con fallback VML: Outlook (que no soporta padding en <a>) usa el
     <v:roundrect>, el resto de clientes ven el <a> con fondo."""
@@ -59,7 +64,7 @@ def _button(label: str, url: str) -> str:
                          style="height:48px;width:260px;v-text-anchor:middle;"
                          arcsize="24%" fillcolor="{BLUE}" stroke="f">
               <w:anchorlock/>
-              <center style="color:{WHITE};font-family:Segoe UI,Roboto,Arial,sans-serif;font-size:16px;font-weight:600;">
+              <center style="{_BUTTON_LABEL_STYLE}">
                 {label}
               </center>
             </v:roundrect>
@@ -102,6 +107,9 @@ def _note(text: str) -> str:
     """
 
 
+_STEP_TEXT_STYLE = f"padding:1px 0 16px 0;font-size:16px;line-height:24px;color:{GRAY_700};"
+
+
 def _steps(items) -> str:
     rows = "".join(
         f"""
@@ -116,7 +124,7 @@ def _steps(items) -> str:
                 </tr>
               </table>
             </td>
-            <td valign="top" style="padding:1px 0 16px 0;font-size:16px;line-height:24px;color:{GRAY_700};">
+            <td valign="top" style="{_STEP_TEXT_STYLE}">
               {item}
             </td>
           </tr>

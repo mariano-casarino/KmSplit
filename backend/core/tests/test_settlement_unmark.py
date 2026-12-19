@@ -33,8 +33,10 @@ def state(settlement, user):
     }
 
 
+# `period` es la fixture importada arriba: pytest la inyecta por nombre, así que
+# ruff ve el parámetro como una redefinición del import (F811).
 @pytest.fixture(params=["partial", "refund"])
-def unpaid_with_money(request, family, vehicle, period):
+def unpaid_with_money(request, family, vehicle, period):  # noqa: F811
     """Lucía pagó $5.500 el 11/7 y después cambió su parte:
     - partial: pasa a deber $6.500 y le faltan $1.000;
     - refund: se borra su viaje, pasa a $0 y hay que devolverle $5.500."""
@@ -139,7 +141,7 @@ def test_a_recalculation_between_mark_and_unmark(family, unpaid_with_money):
     assert_parts_sum_total(settlement)
 
 
-def test_a_part_marked_from_nothing_goes_back_to_nothing(family, period):
+def test_a_part_marked_from_nothing_goes_back_to_nothing(family, period):  # noqa: F811
     """Sin pago previo (y en las 40 de producción tildadas antes del deploy, que
     no tienen nada guardado), destildar la deja sin pagar y sin monto."""
     settlement, lucia = period["settlement"], family["admin"]
