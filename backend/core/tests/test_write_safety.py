@@ -167,7 +167,7 @@ class TestAfterCommit:
 
 class TestKmRangesInTheDatabase:
     """Rangos semiabiertos [inicio, fin): un viaje o un período puede empezar
-    justo donde termina el anterior, como pasa en producción (15055)."""
+    justo donde termina el anterior (por ejemplo, 15000-15055 y 15055-15120)."""
 
     def create_trip(self, vehicle, user, start_km, end_km):
         return Trip.objects.create(
