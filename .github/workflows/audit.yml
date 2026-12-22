@@ -32,15 +32,16 @@ jobs:
       - name: Instalar pip-audit
         run: pip install pip-audit==2.10.1
 
-      # pip-audit instala requirements.txt en un entorno aparte, así que también
-      # revisa las dependencias transitivas (las de Django, requests, etc.).
-      - name: Auditar requirements.txt
+      # requirements-dev.txt incluye requirements.txt, así que cubre producción y
+      # herramientas. pip-audit lo instala en un entorno aparte y también revisa
+      # las dependencias transitivas (las de Django, requests, etc.).
+      - name: Auditar requirements-dev.txt
         run: |
           set +e
-          pip-audit -r requirements.txt -f markdown -o pip-audit.md
+          pip-audit -r requirements-dev.txt -f markdown -o pip-audit.md
           status=$?
           {
-            echo '## pip-audit: backend/requirements.txt'
+            echo '## pip-audit: backend/requirements-dev.txt'
             echo
             if [ "$status" -eq 0 ]; then
               echo 'Sin vulnerabilidades conocidas.'

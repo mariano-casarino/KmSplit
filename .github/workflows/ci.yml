@@ -54,7 +54,7 @@ jobs:
             backend/requirements.txt
             backend/requirements-dev.txt
 
-      # requirements-dev.txt incluye requirements.txt y suma ruff.
+      # requirements-dev.txt incluye requirements.txt y suma pytest y ruff.
       - name: Instalar dependencias
         run: pip install -r requirements-dev.txt
 

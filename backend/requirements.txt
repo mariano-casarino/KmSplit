@@ -4,8 +4,6 @@ psycopg2-binary==2.9.10
 python-decouple==3.8
 django-cors-headers==4.6.0
 djangorestframework-simplejwt==5.5.1
-pytest==8.3.4
-pytest-django==4.9.0
 django-csp==3.8
 gunicorn==23.0.0
 whitenoise==6.8.2
