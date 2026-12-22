@@ -1,4 +1,4 @@
-"""M-02: GET /api/auth/users/{id}/ solo muestra usuarios con los que se comparte
+"""GET /api/auth/users/{id}/ solo muestra usuarios con los que se comparte
 grupo. El frontend lo usa para el perfil de un integrante (configuración) y
 para el nombre del autor al editar un viaje ajeno, que puede ser un ex
 integrante: por eso alcanza con cualquier membresía (activa o no) del otro en

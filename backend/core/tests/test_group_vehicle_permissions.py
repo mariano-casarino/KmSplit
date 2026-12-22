@@ -1,4 +1,4 @@
-"""M-04: permisos para editar y borrar grupos y vehículos.
+"""Permisos para editar y borrar grupos y vehículos.
 
 - Editar el grupo: owner y admin. Cualquier integrante activo puede cambiar
   SOLO la foto; si manda otro campo junto, 403 y no se guarda nada.

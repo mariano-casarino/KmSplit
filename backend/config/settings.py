@@ -182,7 +182,7 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
-    # IntegrityError -> 409 con mensaje claro, nunca 500 (M-07)
+    # IntegrityError -> 409 con mensaje claro, nunca 500
     "EXCEPTION_HANDLER": "core.exceptions.api_exception_handler",
     # Sin throttle global: cada request pagaba 2 operaciones a Redis (anon +
     # user). Solo se throttlea login/register (rate limit anti-brute-force),
@@ -193,7 +193,7 @@ REST_FRAMEWORK = {
         # verify + confirm del reset, por IP. El límite fuerte es por email
         # (PASSWORD_RESET_MAX_ATTEMPTS); esto frena probar muchos emails.
         "password_reset_check": "30/hour",
-        # unirse a un grupo por código, por usuario (W-04)
+        # unirse a un grupo, por usuario: frena probar códigos al azar
         "group_join": "10/hour",
     },
 }

@@ -1,7 +1,7 @@
-"""M-08: el reparto tiene que sumar exacto, al centavo.
+"""El reparto tiene que sumar exacto, al centavo.
 
 Antes cada parte se redondeaba por separado: $100 entre 3 daba 3 × $33,33 =
-$99,99 y los porcentajes sumaban 99,99. Ahora se usa el resto mayor (D3 A): se
+$99,99 y los porcentajes sumaban 99,99. Ahora se usa el resto mayor: se
 redondea hacia abajo y los centavos que faltan van a quien tenga el resto más
 grande. Si empatan, primero el que cargó y después por id de usuario. Lo mismo
 para los porcentajes (suman 100,00) y para los km sin registrar.
@@ -91,7 +91,7 @@ class TestEqualSplit:
         assert_parts_sum_total(settlement)
 
     def test_one_cent_among_3(self, family, vehicle):
-        """El mínimo que acepta una carga (M-11)."""
+        """El mínimo que acepta una carga."""
         owner, admin, member = family["owner"], family["admin"], family["member"]
 
         settlement = settle(vehicle, owner, 1100, "0.01")

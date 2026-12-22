@@ -267,7 +267,7 @@ def _confirm(client, email, code):
 
 
 class TestPasswordResetBruteForce:
-    """M-03: el límite de intentos es por email, lo comparten verify y confirm
+    """El límite de intentos es por email, lo comparten verify y confirm
     y pedir un código nuevo no lo reinicia."""
 
     def test_confirm_counts_wrong_codes(self, test_user, settings):

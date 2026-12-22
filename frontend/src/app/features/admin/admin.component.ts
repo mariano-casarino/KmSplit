@@ -54,7 +54,7 @@ export class AdminComponent implements OnInit {
   toggleSaved = signal(false);
   toggleError = signal<string | null>(null);
   codeCopied = signal(false);
-  /** Generar un código de invitación nuevo (W-04): diálogo, en curso y error. */
+  /** Generar un código de invitación nuevo: diálogo, en curso y error. */
   regenerateDialog = signal(false);
   regeneratingCode = signal(false);
   codeError = signal<string | null>(null);
@@ -98,7 +98,7 @@ export class AdminComponent implements OnInit {
     (this.group()?.members ?? []).filter((m) => m.is_active),
   );
 
-  /** Con liquidaciones el km se actualiza solo con cada carga (M-06). Si el
+  /** Con liquidaciones el km se actualiza solo con cada carga. Si el
    *  back todavía no manda el dato, se edita como antes. */
   readonly kmEditable = computed(() => this.vehicle()?.current_km_editable !== false);
 

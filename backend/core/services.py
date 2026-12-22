@@ -17,7 +17,7 @@ from .models import (
 DASHBOARD_CACHE_TTL = 300
 
 # Diferencia entre lo pagado y lo que corresponde que no devuelve un pago a
-# "sin pagar" (D5): con el reparto al centavo, el primer recálculo de un período
+# "sin pagar": con el reparto al centavo, el primer recálculo de un período
 # viejo puede mover algunos centavos, y no tiene sentido reclamarlos.
 PAID_TOLERANCE = Decimal("0.05")
 
@@ -27,8 +27,8 @@ def dashboard_cache_key(vehicle_id):
 
 
 def lock_vehicles(*vehicle_ids):
-    """Bloquea las filas de esos vehículos hasta el final de la transacción
-    (M-07): las escrituras de un mismo vehículo pasan de a una, desde la
+    """Bloquea las filas de esos vehículos hasta el final de la transacción:
+    las escrituras de un mismo vehículo pasan de a una, desde la
     validación hasta el recálculo. Se bloquean en orden de id para que dos
     requests nunca se esperen mutuamente. Tiene que llamarse dentro de un
     transaction.atomic()."""
@@ -40,7 +40,7 @@ def lock_vehicles(*vehicle_ids):
 def lock_group(group_id, **conditions):
     """Bloquea los vehículos del grupo y después la fila del grupo, y
     devuelve el grupo releído, o None si ya no existe o no cumple
-    `conditions`. Los vehículos van primero, como en toda escritura (M-07); la
+    `conditions`. Los vehículos van primero, como en toda escritura; la
     fila del grupo hace que unirse, salir y cambiar integrantes o el código
     pasen de a uno aunque el grupo no tenga vehículos. Tiene que llamarse
     dentro de un transaction.atomic()."""
@@ -52,7 +52,7 @@ def invalidate_vehicle_dashboard(vehicle_id):
     """Invalida la cache del payload del dashboard cuando cambian sus datos
     (viajes, cargas, liquidaciones o miembros del grupo).
 
-    Se borra después del commit (M-07): si la escritura se deshace, la cache
+    Se borra después del commit: si la escritura se deshace, la cache
     sigue valiendo, y no se sale a Redis con el vehículo bloqueado."""
     key = dashboard_cache_key(vehicle_id)
     transaction.on_commit(lambda: cache.delete(key), robust=True)
@@ -67,7 +67,7 @@ def notify_members(actor, vehicle, kind, message, link="", record_id=None):
     `record_id` guarda el id del viaje/carga que originó el aviso para que el
     frontend pueda abrir ese registro puntual y resaltarlo.
 
-    Los avisos se crean después del commit (M-07): si la escritura se deshace
+    Los avisos se crean después del commit: si la escritura se deshace
     no se avisa nada, y si falla el aviso el registro igual queda guardado.
     """
     transaction.on_commit(
@@ -193,7 +193,7 @@ def recalculate_settlement(settlement):
     del viaje que le corresponde, sin depender de a qué settlement apunta el FK.
 
     Corre en una transacción: si algo falla después de borrar las partes
-    viejas, quedan las de antes (M-07).
+    viejas, quedan las de antes.
     """
     vehicle = settlement.vehicle
     period_start = settlement.period_start_km

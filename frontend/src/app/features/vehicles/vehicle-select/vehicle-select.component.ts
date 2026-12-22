@@ -149,7 +149,7 @@ export class VehicleSelectComponent {
 
   private leaveGroupWarning(group: Group): string | null {
     if (this.iAmTheOnlyMember(group)) {
-      // con historial el back lo archiva; sin historial lo elimina (M-13)
+      // con historial el back lo archiva; sin historial lo elimina
       return (
         'Sos el único integrante: al salir, nadie más va a poder entrar al grupo. ' +
         'Si tiene viajes o cargas, se archiva con todo su historial; si no, se elimina junto con sus vehículos.'

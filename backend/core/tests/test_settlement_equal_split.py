@@ -1,8 +1,8 @@
-"""M-09: con la regla "solo entre quienes manejaron", si no manejó ningún
+"""Con la regla "solo entre quienes manejaron", si no manejó ningún
 integrante, los km sin registrar no los tomaba nadie: con una carga de $50.000
 sin viajes, todos quedaban en $0 y el que cargó absorbía todo sin ningún aviso.
 
-Ahora se reparten en partes iguales entre los integrantes (D4 A), y la
+Ahora se reparten en partes iguales entre los integrantes, y la
 liquidación lo marca para que el front muestre la nota.
 """
 
@@ -57,7 +57,7 @@ def equal_split(settlement):
 
 
 def test_nobody_drove_splits_in_equal_parts(family, drivers_only):
-    """El ejemplo de D4: $50.000 sin viajes."""
+    """Una carga de $50.000 sin viajes: un tercio para cada uno."""
     owner, admin, member = family["owner"], family["admin"], family["member"]
 
     settlement = settle(drivers_only, owner, 1100, "50000.00")

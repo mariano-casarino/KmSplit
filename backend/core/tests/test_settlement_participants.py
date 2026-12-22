@@ -1,15 +1,16 @@
-"""M-05: quiénes participan de una liquidación.
+"""Quiénes participan de una liquidación.
 
 Los participantes quedan fijos al crearla: los integrantes activos en ese
 momento. Que alguien entre o salga después no cambia los períodos viejos. Quien
 maneja en el rango sin haber sido integrante al momento de la carga paga solo
-sus km y no entra en el reparto de los km sin registrar (D1 A).
+sus km y no entra en el reparto de los km sin registrar.
 
 La regla de reparto de los km sin registrar también queda fija: la que tenía el
-auto al crear la liquidación (D2 A). Las liquidaciones anteriores a este cambio
+auto al crear la liquidación. Las liquidaciones anteriores a este cambio
 no la tienen guardada y siguen usando la del auto.
 
-Los montos de estos tests dividen exacto: los centavos se resuelven en M-08.
+Los montos de estos tests dividen exacto: los centavos se prueban en
+test_settlement_cents.py.
 """
 
 from decimal import Decimal
@@ -231,7 +232,7 @@ class TestSplitRuleIsFrozen:
 
 class TestThroughTheApi:
     def test_leaving_the_group_and_editing_a_trip_keeps_the_total(self, family, vehicle):
-        """La reproducción de la auditoría, por la API: Sofía manejó la mitad,
+        """El caso completo, por la API: Sofía manejó la mitad,
         sale del grupo y otro corrige un viaje del período."""
         owner, member = family["owner"], family["member"]
         owner_client = APIClient()

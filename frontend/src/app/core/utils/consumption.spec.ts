@@ -89,7 +89,7 @@ describe('estimateOpenPeriod', () => {
   });
 
   it('quien ya no está en el grupo no entra en el reparto de los km en común', () => {
-    // Igual que la liquidación (M-05): el 3 manejó antes de irse, paga sus km
+    // Igual que la liquidación: el 3 manejó antes de irse, paga sus km
     // y los 5 km sin registrar quedan solo para el 1, que sí manejó.
     const estimate = estimateOpenPeriod({
       ...BASE,
@@ -109,7 +109,7 @@ describe('estimateOpenPeriod', () => {
   });
 
   it('si no manejó ningún integrante, los km en común van en partes iguales', () => {
-    // M-09: con "solo quienes manejaron" y sin integrantes que hayan manejado,
+    // Con "solo quienes manejaron" y sin integrantes que hayan manejado,
     // la liquidación reparte los km sin registrar entre todos.
     const estimate = estimateOpenPeriod({
       ...BASE,

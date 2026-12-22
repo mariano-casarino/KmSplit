@@ -38,7 +38,7 @@ function group(members: ReturnType<typeof member>[]): Group {
   } as Group;
 }
 
-describe('VehicleSelectComponent: aviso al salir del grupo (M-13)', () => {
+describe('VehicleSelectComponent: aviso al salir del grupo', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {

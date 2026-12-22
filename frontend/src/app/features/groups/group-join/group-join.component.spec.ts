@@ -9,7 +9,7 @@ import { GroupJoinComponent } from './group-join.component';
 const JOIN_LIMIT = 'Demasiados intentos. Probá de nuevo en un rato.';
 const INVALID_CODE = 'Código inválido. Revisalo con quien te lo compartió.';
 
-describe('GroupJoinComponent: errores al unirse (W-04)', () => {
+describe('GroupJoinComponent: errores al unirse', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {

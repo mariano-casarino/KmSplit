@@ -51,7 +51,7 @@ JOIN_LIMIT_MESSAGE = "Demasiados intentos. Probá de nuevo en un rato."
 
 
 class JoinRateThrottle(UserRateThrottle):
-    """W-04: unirse por código tiene un límite por usuario (cuenta también los
+    """Unirse por código tiene un límite por usuario (cuenta también los
     códigos inválidos), así no se pueden probar códigos al azar."""
 
     scope = "group_join"
@@ -85,7 +85,7 @@ def _delete_without_history(instance, vehicles, message):
 
 
 class LockVehicleOnWriteMixin:
-    """M-07: crear, editar o borrar corre en una transacción y con la fila del
+    """Crear, editar o borrar corre en una transacción y con la fila del
     vehículo bloqueada desde la validación hasta el recálculo. Así dos
     requests del mismo vehículo pasan de a una (la segunda valida contra lo que
     dejó la primera) y, si algo falla, no queda nada a medias.
@@ -179,7 +179,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         # el permiso ya validó que sea el owner. Primero los vehículos, como
-        # toda escritura (M-07); el historial se revisa ya con el bloqueo.
+        # toda escritura; el historial se revisa ya con el bloqueo.
         with transaction.atomic():
             instance = services.lock_group(instance.pk)
             if instance is None:
@@ -197,8 +197,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
-            # primero los vehículos y después el grupo, como toda escritura
-            # (M-07): una carga que entra al mismo tiempo ve al integrante
+            # primero los vehículos y después el grupo, como toda escritura:
+            # una carga que entra al mismo tiempo ve al integrante
             # nuevo o no, nunca a medias. Si mientras tanto el grupo se borró,
             # se archivó o cambió el código, ya no se entra.
             group = services.lock_group(
@@ -212,7 +212,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 group=group, user=request.user, defaults={"role": "member"}
             )
             if not created and not membership.is_active:
-                # quien vuelve entra como integrante, tuviera el rol que tuviera (W-04)
+                # quien vuelve entra como integrante, tuviera el rol que tuviera
                 membership.is_active = True
                 membership.removed_at = None
                 membership.role = "member"
@@ -228,7 +228,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         """POST /api/groups/{pk}/leave/ — el usuario abandona el grupo."""
         group = self.get_object()
         with transaction.atomic():
-            # primero los vehículos, como toda escritura (M-07): si no, un
+            # primero los vehículos, como toda escritura: si no, un
             # borrado en cascada toma viajes y partes antes que el vehículo.
             # Después la fila del grupo: dos que salen a la vez pasan de a
             # uno aunque el grupo no tenga vehículos.
@@ -247,7 +247,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             if not others.exists():
                 # era el último: sin historial el grupo se elimina (y sus
                 # vehículos con él); con historial se archiva y se conserva
-                # todo (M-13). Antes el borrado chocaba con las liquidaciones.
+                # todo. Antes el borrado chocaba con las liquidaciones.
                 if not _has_history(group.vehicles.all()):
                     group.delete()
                     return Response(
@@ -266,7 +266,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
             membership.is_active = False
             membership.removed_at = timezone.now()
-            membership.role = "member"  # si vuelve, entra como integrante (W-04)
+            membership.role = "member"  # si vuelve, entra como integrante
             membership.save(update_fields=["is_active", "removed_at", "role"])
 
             for vehicle in group.vehicles.all():
@@ -277,7 +277,7 @@ class GroupViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="invite-code")
     def regenerate_invite_code(self, request, pk=None):
         """POST /api/groups/{pk}/invite-code/ — el dueño o un admin genera un
-        código nuevo y el anterior deja de servir (W-04)."""
+        código nuevo y el anterior deja de servir."""
         group = self.get_object()
         membership = get_membership(request.user, group)
         if membership is None or membership.role not in ("owner", "admin"):
@@ -307,7 +307,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             )
 
         with transaction.atomic():
-            # primero los vehículos y después el grupo, como toda escritura (M-07)
+            # primero los vehículos y después el grupo, como toda escritura
             group = services.lock_group(group.pk)
             if group is None:
                 raise NotFound()
@@ -346,7 +346,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             target.is_active = False
             target.removed_at = timezone.now()
             target.role = "member"  # si vuelve, entra como integrante
-            # W-04: el código cambia, así no vuelve a entrar con el que tenía
+            # el código cambia, así no vuelve a entrar con el que tenía
             group.invite_code = generate_invite_code()
             group.save(update_fields=["invite_code"])
 
@@ -592,7 +592,7 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
         if new_status not in ("pendiente", "pagado"):
             return Response({"detail": "Estado inválido"}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
-            # M-07: guardar la liquidación entera pisaba lo que un recálculo
+            # solo el estado: guardar la liquidación entera pisaba lo que un recálculo
             # cambiara en el medio (los km sin registrar)
             services.lock_vehicles(settlement.vehicle_id)
             settlement.refresh_from_db()
@@ -613,7 +613,7 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
             )
         paid = bool(request.data.get("paid", True))
         with transaction.atomic():
-            # M-07: con el vehículo bloqueado ningún recálculo puede borrar y
+            # con el vehículo bloqueado ningún recálculo puede borrar y
             # recrear las partes en el medio. Antes, guardar una parte que el
             # recálculo ya había borrado la volvía a insertar (parte repetida).
             services.lock_vehicles(settlement.vehicle_id)
@@ -631,7 +631,7 @@ class SettlementViewSet(viewsets.ReadOnlyModelViewSet):
                 detail.prev_paid_amount = detail.paid_amount
                 detail.prev_paid_at = detail.paid_at
                 detail.prev_paid_by_id = detail.paid_by_id
-                # lo que pagó: contra esto se comparan los recálculos (M-10)
+                # lo que pagó: contra esto se comparan los recálculos
                 detail.paid_amount = detail.amount_owed
                 detail.paid_at = timezone.now()
                 detail.paid_by = request.user

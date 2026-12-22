@@ -11,7 +11,7 @@ function part(
   return { amount_owed, paid, paid_amount, unassigned_km_share };
 }
 
-describe('pagos de una parte (M-10)', () => {
+describe('pagos de una parte: pendiente y diferencia contra lo pagado', () => {
   it('lo pendiente es lo que debe si no pagó nada, y cero si está pagada', () => {
     expect(pendingAmount(part(5500, false, null))).toBe(5500);
     expect(pendingAmount(part(5500, true, 5500))).toBe(0);

@@ -1,6 +1,6 @@
 -- =====================================================================
--- Diagnóstico de SOLO LECTURA de los datos de liquidación (punto 7.2 de
--- AUDITORIA.md). No modifica nada:
+-- Diagnóstico de SOLO LECTURA de los datos de liquidación.
+-- No modifica nada:
 --   * la sesión queda en default_transaction_read_only = on, y
 --   * todo corre en una transacción READ ONLY que termina con ROLLBACK.
 -- Si por error hubiera una escritura, Postgres la rechaza con
@@ -15,7 +15,6 @@
 -- de integrantes y vehículos, no emails).
 --
 -- Cada sección lista las filas con problemas; "(0 rows)" = está todo bien.
--- La sección entre corchetes indica el hallazgo relacionado.
 -- =====================================================================
 
 \set ON_ERROR_STOP on
@@ -53,7 +52,7 @@ SELECT (SELECT count(*) FROM core_group) AS grupos,
        (SELECT count(*) FROM core_settlementdetail WHERE paid AND paid_at IS NOT NULL) AS partes_marcadas_pagadas;
 
 \echo
-\echo '=== 1. Liquidaciones superpuestas del mismo vehículo [M-06, M-07] ==='
+\echo '=== 1. Liquidaciones superpuestas del mismo vehículo ==='
 \echo '    (los km en común se cobraron dos veces)'
 SELECT a.vehicle_id, v.name AS vehiculo,
        a.id AS liq_a, a.period_start_km AS desde_a, a.period_end_km AS hasta_a,
@@ -68,7 +67,7 @@ JOIN core_vehicle v ON v.id = a.vehicle_id
 ORDER BY a.vehicle_id, a.id, b.id;
 
 \echo
-\echo '=== 2. Huecos entre liquidaciones (km que nunca se liquidaron) [M-06] ==='
+\echo '=== 2. Huecos entre liquidaciones (km que nunca se liquidaron) ==='
 WITH s AS (
   SELECT id, vehicle_id, period_start_km, period_end_km,
          MAX(period_end_km) OVER (
@@ -85,7 +84,7 @@ WHERE s.fin_previo IS NOT NULL AND s.period_start_km > s.fin_previo
 ORDER BY s.vehicle_id, s.period_start_km;
 
 \echo
-\echo '=== 3. Vehículos cuyo km actual no coincide con el fin de su última liquidación [M-06] ==='
+\echo '=== 3. Vehículos cuyo km actual no coincide con el fin de su última liquidación ==='
 \echo '    (la próxima carga arrancaría desde un km equivocado)'
 SELECT v.id AS vehicle_id, v.name AS vehiculo, v.current_km AS km_actual,
        s.id AS ultima_liq, s.period_end_km AS fin_ultima_liq,
@@ -99,7 +98,7 @@ WHERE v.current_km <> s.period_end_km
 ORDER BY v.id;
 
 \echo
-\echo '=== 4. Viajes superpuestos del mismo vehículo [M-07] ==='
+\echo '=== 4. Viajes superpuestos del mismo vehículo ==='
 SELECT a.vehicle_id, v.name AS vehiculo,
        a.id AS viaje_a, ua.name AS quien_a, a.start_km AS desde_a, a.end_km AS hasta_a,
        b.id AS viaje_b, ub.name AS quien_b, b.start_km AS desde_b, b.end_km AS hasta_b,
@@ -114,8 +113,8 @@ JOIN accounts_user ub ON ub.id = b.user_id
 ORDER BY a.vehicle_id, a.id, b.id;
 
 \echo
-\echo '=== 5. Liquidaciones cuyas partes no suman el total [M-05, M-08, M-09] ==='
-\echo '    tipo "redondeo": diferencia de hasta $0,05 (M-08). "faltan o sobran partes": el resto.'
+\echo '=== 5. Liquidaciones cuyas partes no suman el total ==='
+\echo '    tipo "redondeo": diferencia de hasta $0,05. "faltan o sobran partes": el resto.'
 WITH d AS (
   SELECT settlement_id, SUM(amount_owed) AS suma, SUM(percentage) AS suma_pct, COUNT(*) AS partes
   FROM core_settlementdetail GROUP BY settlement_id
@@ -148,7 +147,7 @@ WHERE COALESCE(d.suma, 0) <> s.total_amount
 GROUP BY 1 ORDER BY 1;
 
 \echo
-\echo '=== 6. Montos, litros y rangos inválidos [M-11] ==='
+\echo '=== 6. Montos, litros y rangos inválidos ==='
 SELECT 'carga con monto <= 0' AS problema, f.id, f.vehicle_id,
        'monto ' || f.amount || ', litros ' || COALESCE(f.liters::text, '-') AS detalle
 FROM core_fuelload f WHERE f.amount <= 0
@@ -190,7 +189,7 @@ FROM core_trip t WHERE t.end_km <= t.start_km OR t.km_traveled <> t.end_km - t.s
 ORDER BY 1, 2;
 
 \echo
-\echo '=== 7. Viajes cuyos km se cobraron más de una vez [M-06, M-07] ==='
+\echo '=== 7. Viajes cuyos km se cobraron más de una vez ==='
 SELECT t.id AS viaje, t.vehicle_id, u.name AS quien, t.start_km AS desde, t.end_km AS hasta,
        t.end_km - t.start_km AS km_del_viaje,
        SUM(LEAST(t.end_km, s.period_end_km) - GREATEST(t.start_km, s.period_start_km)) AS km_liquidados,
@@ -206,7 +205,7 @@ HAVING SUM(LEAST(t.end_km, s.period_end_km) - GREATEST(t.start_km, s.period_star
 ORDER BY t.vehicle_id, t.start_km;
 
 \echo
-\echo '=== 8. Partes faltantes o desactualizadas [M-05, M-07] ==='
+\echo '=== 8. Partes faltantes o desactualizadas ==='
 \echo '--- 8a. Km por persona según los viajes vs. lo guardado en la liquidación'
 \echo '        "manejó y no tiene parte": alguien manejó en el período y nadie le cobra esos km'
 WITH calc AS (
@@ -259,7 +258,7 @@ HAVING (s.period_end_km - s.period_start_km) - COALESCE(SUM(d.registered_km), 0)
 ORDER BY s.id;
 
 \echo
-\echo '--- 8d. Km sin asignar que no se repartió entre nadie (más de 0,05 km de diferencia) [M-05, M-09]'
+\echo '--- 8d. Km sin asignar que no se repartió entre nadie (más de 0,05 km de diferencia)'
 SELECT s.id AS liq, s.vehicle_id, s.unassigned_km AS km_sin_asignar,
        COALESCE(SUM(d.unassigned_km_share), 0) AS km_repartidos,
        s.unassigned_km - COALESCE(SUM(d.unassigned_km_share), 0) AS km_sin_repartir
@@ -277,7 +276,7 @@ GROUP BY settlement_id, user_id HAVING COUNT(*) > 1
 ORDER BY 1, 2;
 
 \echo
-\echo '--- 8f. Gente que entró al grupo después de la carga y absorbió km sin asignar de ese período [M-05]'
+\echo '--- 8f. Gente que entró al grupo después de la carga y absorbió km sin asignar de ese período'
 SELECT d.settlement_id AS liq, s.created_at::date AS liquidada_el, u.name AS quien,
        m.joined_at::date AS entro_el, d.unassigned_km_share AS km_absorbidos, d.amount_owed AS monto
 FROM core_settlementdetail d
@@ -289,7 +288,7 @@ WHERE m.joined_at > s.created_at AND d.unassigned_km_share > 0
 ORDER BY 1, 3;
 
 \echo
-\echo '--- 8g. (Aproximado) Integrantes activos al liquidarse que hoy no tienen parte [M-05]'
+\echo '--- 8g. (Aproximado) Integrantes activos al liquidarse que hoy no tienen parte'
 \echo '        Aproximado: si alguien salió y volvió a entrar, su fecha de baja se borró.'
 SELECT s.id AS liq, s.created_at::date AS liquidada_el, u.name AS quien,
        m.is_active AS activo_hoy, m.joined_at::date AS entro_el, m.removed_at::date AS salio_el
@@ -306,7 +305,7 @@ WHERE m.joined_at <= s.created_at
 ORDER BY 1, 3;
 
 \echo
-\echo '=== 9. Liquidaciones con total > 0 donde nadie debe nada [M-09] ==='
+\echo '=== 9. Liquidaciones con total > 0 donde nadie debe nada ==='
 SELECT s.id AS liq, s.vehicle_id, v.name AS vehiculo,
        v.split_unassigned_km_all_members AS reparte_entre_todos_hoy,
        s.total_amount AS total, s.unassigned_km AS km_sin_asignar
@@ -320,7 +319,7 @@ WHERE s.total_amount > 0
 ORDER BY s.id;
 
 \echo
-\echo '=== 10. (Posible) Pagos marcados antes de un cambio en los viajes del período [M-10] ==='
+\echo '=== 10. (Posible) Pagos marcados antes de un cambio en los viajes del período ==='
 \echo '        El monto pudo cambiar después de marcar el pago. Revisar a mano.'
 SELECT d.settlement_id AS liq, u.name AS quien, d.amount_owed AS monto_hoy,
        d.paid_at AS marcado_pagado, MAX(t.updated_at) AS ultimo_cambio_en_viajes
@@ -336,14 +335,14 @@ HAVING MAX(t.updated_at) > d.paid_at
 ORDER BY 1, 2;
 
 \echo
-\echo '=== 11. Cargas sin liquidación (alta a medias) [M-07] ==='
+\echo '=== 11. Cargas sin liquidación (alta a medias) ==='
 SELECT f.id AS carga, f.vehicle_id, f.load_date AS fecha, f.odometer_km AS odometro, f.amount AS monto
 FROM core_fuelload f
 WHERE NOT EXISTS (SELECT 1 FROM core_settlement s WHERE s.fuel_load_id = f.id)
 ORDER BY f.id;
 
 \echo
-\echo '=== 12. Grupos sin exactamente un owner activo [W-04, M-13] ==='
+\echo '=== 12. Grupos sin exactamente un owner activo ==='
 SELECT g.id AS grupo, g.name AS nombre,
        COUNT(m.id) FILTER (WHERE m.is_active) AS integrantes_activos,
        COUNT(m.id) FILTER (WHERE m.is_active AND m.role = 'owner') AS owners_activos,

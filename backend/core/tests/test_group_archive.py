@@ -1,7 +1,7 @@
-"""M-13: el único integrante que sale de un grupo con historial lo archiva.
+"""El único integrante que sale de un grupo con historial lo archiva.
 
 Antes el grupo se borraba, y con liquidaciones el borrado chocaba con datos
-protegidos: un 409 genérico (antes de M-07, un 500). Ahora el grupo se
+protegidos: un 409 genérico (y antes, un 500). Ahora el grupo se
 archiva: los datos se conservan, no aparece en ningún listado y nadie se
 puede unir con su código. Sin historial se sigue borrando.
 """

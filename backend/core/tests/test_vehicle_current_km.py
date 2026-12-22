@@ -1,4 +1,4 @@
-"""M-06: el km actual del vehículo es el inicio del próximo período.
+"""El km actual del vehículo es el inicio del próximo período.
 
 Una vez que hay liquidaciones, cambiarlo a mano cobra dos veces los mismos km
 (si baja) o deja km sin repartir (si sube). Por eso solo se puede editar antes
@@ -79,7 +79,7 @@ class TestCurrentKmWithSettlements:
         assert vehicle.current_km == 1100
 
     def test_next_period_does_not_charge_the_same_km_twice(self, family, vehicle):
-        """El caso reproducido en la auditoría: 1000→1100 liquidado, se intenta
+        """Con 1000→1100 ya liquidado, se intenta
         volver el km a 1000 y la próxima carga es en 1200."""
         owner = auth_client(family["owner"])
         add_trip(owner, vehicle, 1000, 1100)

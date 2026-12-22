@@ -124,11 +124,11 @@ class TestUnmarkRestoresWhatWasThere:
 
 def test_a_recalculation_between_mark_and_unmark(family, unpaid_with_money):
     """Un recálculo que no cambia su parte no pierde lo que hay que restaurar.
-    (En una devolución tildada, el recálculo borra la fila en $0: es la regla
-    de M-10, ya no queda nada para destildar.)"""
+    (En una devolución tildada, el recálculo borra la fila en $0: ya está
+    saldada y no queda nada para destildar.)"""
     settlement, lucia = unpaid_with_money["settlement"], unpaid_with_money["lucia"]
     if unpaid_with_money["case"] == "refund":
-        pytest.skip("la devolución tildada desaparece al recalcular (M-10)")
+        pytest.skip("la devolución tildada desaparece al recalcular: no queda nada para destildar")
     client = loader_client(family)
     mark(client, settlement, part(settlement, lucia), True)
     marked = state(settlement, lucia)

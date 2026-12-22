@@ -21,7 +21,7 @@ def km_range(start_field, end_field):
 
 
 def no_km_overlap(name, start_field, end_field):
-    """Red de seguridad de M-07: la base rechaza dos tramos superpuestos del
+    """Red de seguridad: la base rechaza dos tramos superpuestos del
     mismo vehículo aunque la validación no se entere (requests concurrentes)."""
     return ExclusionConstraint(
         name=name,
@@ -53,7 +53,7 @@ class Group(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="groups_created"
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    # M-13: salió el último integrante y el grupo tenía historial. Se conserva
+    # Salió el último integrante y el grupo tenía historial. Se conserva
     # -> todo, pero no aparece en ningún listado y nadie se puede unir.
     archived_at = models.DateTimeField(null=True, blank=True)
 

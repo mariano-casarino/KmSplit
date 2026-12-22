@@ -1,7 +1,7 @@
 """Manejo de errores de la API.
 
 Si una restricción de la base rechaza una escritura (IntegrityError), la API
-responde 409 con un mensaje claro en vez de 500 (M-07). El cuerpo usa las
+responde 409 con un mensaje claro en vez de 500. El cuerpo usa las
 mismas claves que los errores de validación, así los formularios del front lo
 muestran sin cambios: el de viajes lee `non_field_errors` y el de cargas,
 `odometer_km`.

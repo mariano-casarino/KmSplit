@@ -99,7 +99,7 @@ class JoinGroupSerializer(serializers.Serializer):
 
     def validate_invite_code(self, value):
         try:
-            # a un grupo archivado (M-13) no se une nadie
+            # a un grupo archivado no se une nadie
             self.group = Group.objects.get(invite_code=value, archived_at__isnull=True)
         except Group.DoesNotExist:
             raise serializers.ValidationError("Código de invitación inválido") from None
@@ -343,5 +343,5 @@ class SettlementSerializer(serializers.ModelSerializer):
 
     def get_equal_split(self, obj):
         """True si no manejó ningún integrante y los km sin registrar se
-        repartieron en partes iguales (M-09)."""
+        repartieron en partes iguales."""
         return used_equal_split(obj, list(obj.details.all()))

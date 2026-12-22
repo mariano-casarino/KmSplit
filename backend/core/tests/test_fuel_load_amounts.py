@@ -1,4 +1,4 @@
-"""M-11: una carga con monto o litros en cero o negativos arma una liquidación
+"""Una carga con monto o litros en cero o negativos arma una liquidación
 absurda (cada uno "debe" plata negativa) y rompe la estimación del período.
 
 El monto es obligatorio y mínimo $0,01. Los litros siguen siendo opcionales,
@@ -85,8 +85,8 @@ class TestCreate:
 
 
 class TestMinimumAmount:
-    """El borde exacto, sin pasar por la API: un centavo entre tres todavía no
-    se reparte bien (eso lo arregla M-08)."""
+    """El borde exacto, sin pasar por la API. El reparto de un centavo entre
+    tres se prueba en test_settlement_cents.py."""
 
     def data(self, vehicle, **fields):
         data = {

@@ -175,8 +175,8 @@ class TestTripAcrossABoundary:
 
 
 class TestPaidPartsFollowTheToleranceRule:
-    """(c) Una parte pagada que cambia por la edición sigue la regla de M-10:
-    hasta $0,05 de diferencia sigue pagada; si no, pasa a sin pagar con lo que
+    """(c) Una parte pagada que cambia por la edición sigue la regla de la
+    tolerancia: hasta $0,05 de diferencia sigue pagada; si no, pasa a sin pagar con lo que
     falta o lo que hay que devolver. Lo pagado nunca se pierde."""
 
     @pytest.mark.parametrize(

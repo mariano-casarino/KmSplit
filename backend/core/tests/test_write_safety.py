@@ -1,4 +1,4 @@
-"""M-07: escrituras completas o nada, efectos externos después del commit y
+"""Escrituras completas o nada, efectos externos después del commit y
 restricciones de km en la base."""
 
 from decimal import Decimal

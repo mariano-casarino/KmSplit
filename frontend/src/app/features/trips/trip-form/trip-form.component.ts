@@ -429,7 +429,7 @@ export class TripFormComponent implements OnInit {
         this.errorMessage.set(
           err.error?.non_field_errors?.[0] ??
             err.error?.end_km?.[0] ??
-            // 409: el back explica el choque (M-07); el 403 sigue con el texto de abajo
+            // 409: el back explica el choque; el 403 sigue con el texto de abajo
             (err.status === 409 ? err.error?.detail : null) ??
             'No pudimos guardar el viaje. Revisá los datos. Si el error persiste, puede ser que no tengas permiso para editar este viaje.',
         );

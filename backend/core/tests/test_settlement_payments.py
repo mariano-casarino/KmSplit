@@ -1,9 +1,9 @@
-"""M-10: un pago marcado tiene que tener en cuenta el monto.
+"""Un pago marcado tiene que tener en cuenta el monto.
 
 Antes el recálculo conservaba "pagado" aunque la parte cambiara: Lucía pagaba
 $5.500, se corregía un viaje, pasaba a deber $6.500 y seguía figurando pagada.
 
-Ahora (D5 A con tolerancia) se guarda cuánto pagó. Al recalcular, el monto
+Ahora se guarda cuánto pagó. Al recalcular, el monto
 nuevo se compara siempre contra lo pagado: si la diferencia es de hasta $0,05
 sigue pagada; si es mayor, pasa a sin pagar y el front muestra la diferencia.
 """

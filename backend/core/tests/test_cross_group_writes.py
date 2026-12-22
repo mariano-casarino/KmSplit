@@ -1,4 +1,4 @@
-"""Escritura entre grupos (M-01).
+"""Escritura entre grupos.
 
 Un usuario solo puede registrar viajes y cargas en vehículos de los grupos
 donde es integrante activo, y crear vehículos en esos grupos. Un id ajeno

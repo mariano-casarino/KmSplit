@@ -70,7 +70,7 @@ class TestSettlementMath:
         details = {d.user_id: d for d in settlement.details.all()}
 
         # los 10 km sin asignar se reparten entre los 3, aunque 2 no manejaron
-        # nada; el centésimo que sobra va al que cargó (M-08)
+        # nada; el centésimo que sobra va al que cargó
         assert details[owner.id].unassigned_km_share == Decimal("3.34")
         assert details[admin.id].unassigned_km_share == Decimal("3.33")
         assert details[member.id].unassigned_km_share == Decimal("3.33")
@@ -98,8 +98,8 @@ class TestSettlementMath:
         assert details[admin.id].amount_owed == Decimal("0.00")
 
     def test_member_who_left_before_the_load_pays_only_their_km(self, family, vehicle):
-        """D1 A. Antes, Sofía no aparecía en el detalle y nadie pagaba sus 30 km:
-        la liquidación sumaba $5.600 de $8.000."""
+        """Quien se fue paga sus km. Antes, Sofía no aparecía en el detalle y
+        nadie pagaba sus 30 km: la liquidación sumaba $5.600 de $8.000."""
         owner, admin, member = family["owner"], family["admin"], family["member"]
 
         # Sofía maneja el auto ANTES de irse del grupo

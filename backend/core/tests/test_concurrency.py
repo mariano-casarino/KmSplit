@@ -1,4 +1,4 @@
-"""M-07: requests concurrentes contra Postgres.
+"""Requests concurrentes contra Postgres.
 
 Cada request corre en su propio hilo, con su propia conexión a la base, y los
 tests son transaccionales (commits de verdad), así que los bloqueos se
@@ -262,7 +262,7 @@ def test_marking_paid_while_a_trip_is_edited(family, vehicle, monkeypatch):
     row = SettlementDetail.objects.get(settlement=settlement, user=admin)
     if marked.status_code == 200:
         # se marcó antes del recálculo: lo pagado (5500) queda guardado y el
-        # recálculo lo compara contra lo que le toca ahora (D5)
+        # recálculo lo compara contra lo que le toca ahora
         assert row.paid_amount == Decimal("5500.00")
         assert row.paid == (abs(row.amount_owed - row.paid_amount) <= services.PAID_TOLERANCE)
     else:

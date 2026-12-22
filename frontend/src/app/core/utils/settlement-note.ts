@@ -3,7 +3,7 @@ import { Settlement } from '../models/settlement.model';
 /**
  * Nota para una liquidación con la regla "solo entre quienes manejaron" en la
  * que no manejó ningún integrante: los km sin registrar se repartieron en
- * partes iguales (M-09). Si no corresponde, null.
+ * partes iguales. Si no corresponde, null.
  */
 export function equalSplitNote(settlement: Settlement): string | null {
   if (!settlement.equal_split) return null;

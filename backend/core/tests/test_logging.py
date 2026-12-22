@@ -1,4 +1,4 @@
-"""Logging en producción (M-14).
+"""Logging en producción.
 
 Con DEBUG=False, Django descartaba las trazas de los errores 500: el
 handler de consola por defecto solo escribe con DEBUG=True y ADMINS está

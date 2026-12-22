@@ -1,6 +1,6 @@
-"""W-04: el código de invitación nunca cambiaba y un expulsado podía volver.
+"""El código de invitación cambia cuando se saca a alguien del grupo.
 
-Ahora (D8): al sacar a alguien el código cambia; el dueño o un admin puede
+Al sacar a alguien el código cambia; el dueño o un admin puede
 generar uno nuevo cuando quiera; quien vuelve a entrar lo hace como
 integrante, tuviera el rol que tuviera; y unirse tiene un límite de 10 intentos
 por hora por usuario.

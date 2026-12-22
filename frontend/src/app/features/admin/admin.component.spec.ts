@@ -45,7 +45,7 @@ const group = {
   ],
 };
 
-describe('AdminComponent (km actuales, M-06)', () => {
+describe('AdminComponent (km actuales)', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
@@ -156,7 +156,7 @@ describe('AdminComponent (km actuales, M-06)', () => {
   });
 });
 
-describe('AdminComponent (código de invitación, W-04)', () => {
+describe('AdminComponent (código de invitación)', () => {
   let http: HttpTestingController;
 
   const sofia = {
