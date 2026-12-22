@@ -1,0 +1,86 @@
+name: Auditoría de dependencias
+
+# Corre sola una vez por semana y se puede lanzar a mano desde la pestaña
+# Actions. No corre en push ni en PR: una vulnerabilidad recién publicada no
+# tiene que frenar un PR que no tocó dependencias. Si encuentra algo, el job
+# termina en rojo (GitHub avisa por mail) y el detalle queda en el resumen.
+on:
+  schedule:
+    - cron: '0 11 * * 1' # lunes 11:00 UTC (08:00 en Argentina)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar pip-audit
+        run: pip install pip-audit==2.10.1
+
+      # pip-audit instala requirements.txt en un entorno aparte, así que también
+      # revisa las dependencias transitivas (las de Django, requests, etc.).
+      - name: Auditar requirements.txt
+        run: |
+          set +e
+          pip-audit -r requirements.txt -f markdown -o pip-audit.md
+          status=$?
+          {
+            echo '## pip-audit: backend/requirements.txt'
+            echo
+            if [ "$status" -eq 0 ]; then
+              echo 'Sin vulnerabilidades conocidas.'
+            elif [ -s pip-audit.md ]; then
+              # pip-audit repite filas idénticas: se muestran una vez.
+              awk '!seen[$0]++' pip-audit.md
+            else
+              echo 'pip-audit falló antes de generar el reporte: ver el log del paso.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  frontend:
+    name: Frontend (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # npm audit lee package-lock.json, no hace falta instalar nada. Solo las
+      # dependencias de producción: las de build y tests no llegan al navegador.
+      - name: Auditar dependencias de producción
+        run: |
+          set +e
+          npm audit --omit=dev > npm-audit.txt 2>&1
+          status=$?
+          {
+            echo '## npm audit --omit=dev: frontend'
+            echo
+            echo '```'
+            cat npm-audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
