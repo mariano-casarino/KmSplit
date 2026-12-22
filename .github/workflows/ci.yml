@@ -26,7 +26,7 @@ jobs:
     # motor daría una confianza falsa.
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18 # la misma versión mayor que producción
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
