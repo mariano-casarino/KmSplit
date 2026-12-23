@@ -1,9 +1,10 @@
-"""M-11: una carga con monto o litros en cero o negativos arma una liquidación
+"""Una carga con monto o litros en cero o negativos arma una liquidación
 absurda (cada uno "debe" plata negativa) y rompe la estimación del período.
 
 El monto es obligatorio y mínimo $0,01. Los litros siguen siendo opcionales,
 pero si se cargan, mínimo 0,01.
 """
+
 from decimal import Decimal
 
 import pytest
@@ -28,8 +29,10 @@ def auth_client(user):
 
 def post_load(client, vehicle, **fields):
     data = {
-        "vehicle": vehicle.id, "load_date": "2026-07-10",
-        "odometer_km": 1100, "amount": "3000.00",
+        "vehicle": vehicle.id,
+        "load_date": "2026-07-10",
+        "odometer_km": 1100,
+        "amount": "3000.00",
     }
     data.update(fields)
     return client.post("/api/fuel-loads/", data, format="json")
@@ -82,13 +85,15 @@ class TestCreate:
 
 
 class TestMinimumAmount:
-    """El borde exacto, sin pasar por la API: un centavo entre tres todavía no
-    se reparte bien (eso lo arregla M-08)."""
+    """El borde exacto, sin pasar por la API. El reparto de un centavo entre
+    tres se prueba en test_settlement_cents.py."""
 
     def data(self, vehicle, **fields):
         data = {
-            "vehicle": vehicle.id, "load_date": "2026-07-10",
-            "odometer_km": 1100, "amount": "0.01",
+            "vehicle": vehicle.id,
+            "load_date": "2026-07-10",
+            "odometer_km": 1100,
+            "amount": "0.01",
         }
         data.update(fields)
         return data
@@ -104,7 +109,8 @@ class TestMinimumAmount:
         request = rf.post("/api/fuel-loads/")
         request.user = family["owner"]
         serializer = FuelLoadSerializer(
-            data=self.data(vehicle, amount="0.00", liters="0.00"), context={"request": request},
+            data=self.data(vehicle, amount="0.00", liters="0.00"),
+            context={"request": request},
         )
 
         assert not serializer.is_valid()
@@ -120,7 +126,9 @@ class TestEdit:
         load_id = created.data["id"]
 
         response = client.patch(
-            f"/api/fuel-loads/{load_id}/", {"amount": "0.00", "liters": "-1.00"}, format="json",
+            f"/api/fuel-loads/{load_id}/",
+            {"amount": "0.00", "liters": "-1.00"},
+            format="json",
         )
 
         assert response.status_code == 400
@@ -148,8 +156,12 @@ class TestModel:
 
     def test_model_rejects_zero_amount_and_liters(self, family, vehicle):
         load = FuelLoad(
-            vehicle=vehicle, loaded_by=family["owner"], load_date="2026-07-10",
-            odometer_km=1100, amount=Decimal("0.00"), liters=Decimal("0.00"),
+            vehicle=vehicle,
+            loaded_by=family["owner"],
+            load_date="2026-07-10",
+            odometer_km=1100,
+            amount=Decimal("0.00"),
+            liters=Decimal("0.00"),
         )
 
         with pytest.raises(ValidationError) as excinfo:

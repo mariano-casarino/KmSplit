@@ -5,7 +5,9 @@ $1.000, tildar y destildar la dejaba debiendo $6.500. En una devolución se
 perdía el "hay que devolverle $X". Ahora, al tildar se guarda cómo estaba la
 parte y al destildar se restaura.
 """
-from datetime import datetime, timezone as dt_timezone
+
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 
 import pytest
@@ -31,14 +33,18 @@ def state(settlement, user):
     }
 
 
+# `period` es la fixture importada arriba: pytest la inyecta por nombre, así que
+# ruff ve el parámetro como una redefinición del import (F811).
 @pytest.fixture(params=["partial", "refund"])
-def unpaid_with_money(request, family, vehicle, period):
+def unpaid_with_money(request, family, vehicle, period):  # noqa: F811
     """Lucía pagó $5.500 el 11/7 y después cambió su parte:
     - partial: pasa a deber $6.500 y le faltan $1.000;
     - refund: se borra su viaje, pasa a $0 y hay que devolverle $5.500."""
     settlement = period["settlement"]
     lucia = family["admin"]
-    SettlementDetail.objects.filter(settlement=settlement, user=lucia).update(paid_at=FIRST_PAYMENT_AT)
+    SettlementDetail.objects.filter(settlement=settlement, user=lucia).update(
+        paid_at=FIRST_PAYMENT_AT
+    )
     if request.param == "partial":
         move_trip(period["owner_trip"], 1000, 1025)
         expected_owed = Decimal("6500.00")
@@ -118,11 +124,11 @@ class TestUnmarkRestoresWhatWasThere:
 
 def test_a_recalculation_between_mark_and_unmark(family, unpaid_with_money):
     """Un recálculo que no cambia su parte no pierde lo que hay que restaurar.
-    (En una devolución tildada, el recálculo borra la fila en $0: es la regla
-    de M-10, ya no queda nada para destildar.)"""
+    (En una devolución tildada, el recálculo borra la fila en $0: ya está
+    saldada y no queda nada para destildar.)"""
     settlement, lucia = unpaid_with_money["settlement"], unpaid_with_money["lucia"]
     if unpaid_with_money["case"] == "refund":
-        pytest.skip("la devolución tildada desaparece al recalcular (M-10)")
+        pytest.skip("la devolución tildada desaparece al recalcular: no queda nada para destildar")
     client = loader_client(family)
     mark(client, settlement, part(settlement, lucia), True)
     marked = state(settlement, lucia)
@@ -135,12 +141,17 @@ def test_a_recalculation_between_mark_and_unmark(family, unpaid_with_money):
     assert_parts_sum_total(settlement)
 
 
-def test_a_part_marked_from_nothing_goes_back_to_nothing(family, period):
-    """Sin pago previo (y en las 40 de producción tildadas antes del deploy, que
-    no tienen nada guardado), destildar la deja sin pagar y sin monto."""
+def test_a_part_marked_from_nothing_goes_back_to_nothing(family, period):  # noqa: F811
+    """Sin pago previo (o tildada antes de que se guardara el estado anterior, así
+    que no hay nada para restaurar), destildar la deja sin pagar y sin monto."""
     settlement, lucia = period["settlement"], family["admin"]
 
     mark(loader_client(family), settlement, part(settlement, lucia), False)
 
     after = state(settlement, lucia)
-    assert (after["paid"], after["paid_amount"], after["paid_at"], after["paid_by"]) == (False, None, None, None)
+    assert (after["paid"], after["paid_amount"], after["paid_at"], after["paid_by"]) == (
+        False,
+        None,
+        None,
+        None,
+    )

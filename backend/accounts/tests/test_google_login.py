@@ -1,8 +1,9 @@
+from unittest import mock
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APIClient
-from unittest import mock
 
 import accounts.views as accounts_views
 
@@ -81,7 +82,9 @@ class TestGoogleLoginNewAccount:
 
 
 class TestGoogleLoginExistingAccount:
-    def test_links_by_email_and_keeps_existing_data(self, test_user, google_client, mock_google_token):
+    def test_links_by_email_and_keeps_existing_data(
+        self, test_user, google_client, mock_google_token
+    ):
         """El mail coincide con una cuenta existente: entra a ESA cuenta y no pierde nada."""
         claims = dict(BASE_CLAIMS, email=test_user.email, picture=PICTURE)
         response = google_login(google_client, claims)
@@ -95,7 +98,9 @@ class TestGoogleLoginExistingAccount:
         test_user.refresh_from_db()
         assert test_user.id == user.id
 
-    def test_respects_custom_avatar_changed_in_app(self, test_user, google_client, mock_google_token):
+    def test_respects_custom_avatar_changed_in_app(
+        self, test_user, google_client, mock_google_token
+    ):
         """Si el usuario cambió su foto dentro de la app, el login de Google no la pisa."""
         test_user.avatar_url = "data:image/png;base64,iVBORw0KGgo="
         test_user.save(update_fields=["avatar_url"])
@@ -109,13 +114,19 @@ class TestGoogleLoginExistingAccount:
         assert test_user.avatar_url == "data:image/png;base64,iVBORw0KGgo="
         assert test_user.google_picture == PICTURE
 
-    def test_updates_avatar_when_still_google_photo(self, test_user, google_client, mock_google_token):
+    def test_updates_avatar_when_still_google_photo(
+        self, test_user, google_client, mock_google_token
+    ):
         """Si la foto actual todavía es la de Google, al volver a entrar se refresca."""
         test_user.avatar_url = "https://lh3.googleusercontent.com/a/foto-vieja"
         test_user.google_picture = "https://lh3.googleusercontent.com/a/foto-vieja"
         test_user.save(update_fields=["avatar_url", "google_picture"])
 
-        claims = dict(BASE_CLAIMS, email=test_user.email, picture="https://lh3.googleusercontent.com/a/foto-nueva")
+        claims = dict(
+            BASE_CLAIMS,
+            email=test_user.email,
+            picture="https://lh3.googleusercontent.com/a/foto-nueva",
+        )
         response = google_login(google_client, claims)
 
         assert response.status_code == 200

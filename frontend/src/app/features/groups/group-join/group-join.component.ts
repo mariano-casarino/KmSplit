@@ -70,7 +70,7 @@ export class GroupJoinComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        // 429: se pasó del límite de intentos por hora (W-04)
+        // 429: se pasó del límite de intentos por hora
         this.errorMessage.set(
           err.status === 429
             ? (err.error?.detail ?? 'Demasiados intentos. Probá de nuevo en un rato.')

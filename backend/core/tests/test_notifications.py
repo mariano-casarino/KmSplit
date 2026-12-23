@@ -15,10 +15,15 @@ def auth_client(user):
 class TestTripNotifications:
     def test_trip_created_notifies_other_members_but_not_creator(self, family, vehicle):
         client = auth_client(family["owner"])
-        response = client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-02",
-            "start_km": 1000, "end_km": 1045,
-        })
+        response = client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-02",
+                "start_km": 1000,
+                "end_km": 1045,
+            },
+        )
         assert response.status_code == 201
 
         owner_notifs = Notification.objects.filter(recipient=family["owner"])
@@ -39,10 +44,15 @@ class TestTripNotifications:
     def test_dont_notify_inactive_members(self, family, vehicle):
         family["member"].memberships.update(is_active=False)
         client = auth_client(family["owner"])
-        response = client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-02",
-            "start_km": 1000, "end_km": 1010,
-        })
+        response = client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-02",
+                "start_km": 1000,
+                "end_km": 1010,
+            },
+        )
         assert response.status_code == 201
         assert Notification.objects.filter(recipient=family["member"]).count() == 0
         assert Notification.objects.filter(recipient=family["admin"]).count() == 1
@@ -51,10 +61,15 @@ class TestTripNotifications:
 class TestFuelLoadNotifications:
     def test_fuel_load_notifies_other_members(self, family, vehicle):
         client = auth_client(family["admin"])
-        response = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "12500.50",
-        })
+        response = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "12500.50",
+            },
+        )
         assert response.status_code == 201
 
         admins = Notification.objects.filter(recipient=family["admin"])
@@ -73,10 +88,15 @@ class TestFuelLoadNotifications:
 
     def test_fuel_load_exposes_vehicle_and_record_in_api(self, family, vehicle):
         client = auth_client(family["admin"])
-        response = client.post("/api/fuel-loads/", {
-            "vehicle": vehicle.id, "load_date": "2026-07-02",
-            "odometer_km": 1100, "amount": "12500.50",
-        })
+        response = client.post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": "12500.50",
+            },
+        )
         assert response.status_code == 201
         created_id = response.data["id"]
 
@@ -92,10 +112,15 @@ class TestFuelLoadNotifications:
         family["admin"].memberships.update(is_active=False)
         family["member"].memberships.update(is_active=False)
         client = auth_client(family["owner"])
-        response = client.post("/api/trips/", {
-            "vehicle": vehicle.id, "trip_date": "2026-07-02",
-            "start_km": 1000, "end_km": 1010,
-        })
+        response = client.post(
+            "/api/trips/",
+            {
+                "vehicle": vehicle.id,
+                "trip_date": "2026-07-02",
+                "start_km": 1000,
+                "end_km": 1010,
+            },
+        )
         assert response.status_code == 201
         assert Notification.objects.count() == 0
 
@@ -103,8 +128,12 @@ class TestFuelLoadNotifications:
 class TestNotificationAPI:
     def _notification(self, recipient, actor, **kwargs):
         return Notification.objects.create(
-            recipient=recipient, actor=actor, kind="trip",
-            message="Viaje de prueba", link="/vehiculo/1/historial", **kwargs,
+            recipient=recipient,
+            actor=actor,
+            kind="trip",
+            message="Viaje de prueba",
+            link="/vehiculo/1/historial",
+            **kwargs,
         )
 
     def test_unread_count_scoped_to_user(self, family, vehicle):
@@ -118,8 +147,9 @@ class TestNotificationAPI:
         assert response.data == {"count": 2}
 
     def test_list_only_returns_own_notifications_ordered_by_newest(self, family, vehicle):
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         old = self._notification(family["owner"], family["member"])
         Notification.objects.filter(pk=old.pk).update(
@@ -135,8 +165,9 @@ class TestNotificationAPI:
         assert ids == [new.id, old.id]
 
     def test_list_paginates_with_limit_and_offset(self, family, vehicle):
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         ids = []
         # de la más nueva a la más vieja

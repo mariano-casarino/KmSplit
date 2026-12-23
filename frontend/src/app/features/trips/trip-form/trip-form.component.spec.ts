@@ -214,7 +214,8 @@ describe('TripFormComponent (confirmación del cambio)', () => {
 
   it('un 409 muestra el mensaje del back', () => {
     const fixture = submitNewTripAndFail(409, {
-      detail: 'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
+      detail:
+        'No se pudo guardar porque choca con otros datos. Actualizá la pantalla y probá de nuevo.',
     });
 
     expect(fixture.nativeElement.textContent).toContain(
@@ -235,7 +236,9 @@ describe('TripFormComponent (confirmación del cambio)', () => {
   });
 
   it('un 403 sigue mostrando el texto de siempre, no el detail', () => {
-    const fixture = submitNewTripAndFail(403, { detail: 'No tiene permiso para realizar esta acción.' });
+    const fixture = submitNewTripAndFail(403, {
+      detail: 'No tiene permiso para realizar esta acción.',
+    });
 
     expect(fixture.componentInstance.errorMessage()).toBe(
       'No pudimos guardar el viaje. Revisá los datos. Si el error persiste, puede ser que no tengas permiso para editar este viaje.',
@@ -315,7 +318,9 @@ describe('TripFormComponent: km inicial al día con otro dispositivo cargando vi
     const fixture = TestBed.createComponent(TripFormComponent);
     fixture.detectChanges();
     http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/vehicles/3/')).flush(VEHICLE);
-    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/trips/')).flush([TRIP, OTHER_TRIP]);
+    http
+      .expectOne((r) => r.method === 'GET' && r.url.endsWith('/trips/'))
+      .flush([TRIP, OTHER_TRIP]);
     respond([]);
 
     expect(fixture.componentInstance.form.controls.start_km.value).toBe(1180);
@@ -358,19 +363,37 @@ describe('TripFormComponent: km inicial al día con otro dispositivo cargando vi
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
 
-    expect(http.match((r) => r.url.includes('/vehicles/') || r.url.includes('/trips/'))).toEqual([]);
+    expect(http.match((r) => r.url.includes('/vehicles/') || r.url.includes('/trips/'))).toEqual(
+      [],
+    );
   });
 
   it.each([
-    [400, { non_field_errors: ['Los km se superponen con un viaje de Sofía(1100-1180 km). Revisá el historial.'] }],
-    [409, { non_field_errors: ['Los km se superponen con otro viaje de este vehículo. Actualizá el historial y probá de nuevo.'] }],
+    [
+      400,
+      {
+        non_field_errors: [
+          'Los km se superponen con un viaje de Sofía(1100-1180 km). Revisá el historial.',
+        ],
+      },
+    ],
+    [
+      409,
+      {
+        non_field_errors: [
+          'Los km se superponen con otro viaje de este vehículo. Actualizá el historial y probá de nuevo.',
+        ],
+      },
+    ],
   ])('un %i al guardar actualiza el km inicial y deja el mensaje', (status, body) => {
     const fixture = open();
     const vm = fixture.componentInstance;
     vm.form.controls.end_km.setValue('150');
 
     vm.submit();
-    http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/trips/')).flush(body, { status, statusText: 'Error' });
+    http
+      .expectOne((r) => r.method === 'POST' && r.url.endsWith('/trips/'))
+      .flush(body, { status, statusText: 'Error' });
     respond([TRIP, OTHER_TRIP]);
     fixture.detectChanges();
 

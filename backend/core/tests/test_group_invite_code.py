@@ -1,10 +1,11 @@
-"""W-04: el código de invitación nunca cambiaba y un expulsado podía volver.
+"""El código de invitación cambia cuando se saca a alguien del grupo.
 
-Ahora (D8): al sacar a alguien el código cambia; el dueño o un admin puede
+Al sacar a alguien el código cambia; el dueño o un admin puede
 generar uno nuevo cuando quiera; quien vuelve a entrar lo hace como
 integrante, tuviera el rol que tuviera; y unirse tiene un límite de 10 intentos
 por hora por usuario.
 """
+
 import pytest
 from django.core.cache import cache
 from django.db import connection
@@ -30,7 +31,9 @@ def join(user, code):
 
 
 def remove(by, group, user):
-    return client_for(by).patch(f"/api/groups/{group.id}/members/{user.id}/", {"remove": True}, format="json")
+    return client_for(by).patch(
+        f"/api/groups/{group.id}/members/{user.id}/", {"remove": True}, format="json"
+    )
 
 
 def regenerate(by, group):
@@ -61,14 +64,19 @@ class TestRemovingSomeoneChangesTheCode:
 
         assert join(lucia, group.invite_code).status_code == 200
 
-        assert (membership(group, lucia).is_active, membership(group, lucia).role) == (True, "member")
+        assert (membership(group, lucia).is_active, membership(group, lucia).role) == (
+            True,
+            "member",
+        )
 
     def test_changing_a_role_keeps_the_code(self, family):
         group = family["group"]
         old_code = group.invite_code
 
         client_for(family["owner"]).patch(
-            f"/api/groups/{group.id}/members/{family['member'].id}/", {"role": "admin"}, format="json",
+            f"/api/groups/{group.id}/members/{family['member'].id}/",
+            {"role": "admin"},
+            format="json",
         )
 
         group.refresh_from_db()
@@ -114,7 +122,9 @@ class TestWhoComesBackIsAMember:
         assert join(user, group.invite_code).status_code == 200
 
         assert (membership(group, user).is_active, membership(group, user).role) == (True, "member")
-        assert GroupMembership.objects.filter(group=group, role="owner", is_active=True).count() == 1
+        assert (
+            GroupMembership.objects.filter(group=group, role="owner", is_active=True).count() == 1
+        )
 
 
 class TestJoinLimit:
@@ -145,7 +155,11 @@ class TestSameRulesAsEveryWrite:
 
     @pytest.mark.parametrize("operation", ["remove", "regenerate", "join", "leave"])
     def test_the_vehicles_and_then_the_group_are_locked_first(
-        self, family, vehicle, make_user, operation,
+        self,
+        family,
+        vehicle,
+        make_user,
+        operation,
     ):
         group = family["group"]
         ana = make_user("Ana", "ana@test.com")
@@ -162,13 +176,22 @@ class TestSameRulesAsEveryWrite:
         assert response.status_code == 200, response.data
 
         sql = [q["sql"] for q in ctx.captured_queries]
-        vehicles = next(i for i, s in enumerate(sql) if "FOR UPDATE" in s and 'FROM "core_vehicle"' in s)
-        group_row = next(i for i, s in enumerate(sql) if "FOR UPDATE" in s and 'FROM "core_group"' in s)
-        first_write = next(i for i, s in enumerate(sql) if s.startswith(("UPDATE", "INSERT", "DELETE")))
+        vehicles = next(
+            i for i, s in enumerate(sql) if "FOR UPDATE" in s and 'FROM "core_vehicle"' in s
+        )
+        group_row = next(
+            i for i, s in enumerate(sql) if "FOR UPDATE" in s and 'FROM "core_group"' in s
+        )
+        first_write = next(
+            i for i, s in enumerate(sql) if s.startswith(("UPDATE", "INSERT", "DELETE"))
+        )
         assert vehicles < group_row < first_write
 
     def test_a_new_code_refreshes_the_dashboard_after_the_commit(
-        self, family, vehicle, django_capture_on_commit_callbacks,
+        self,
+        family,
+        vehicle,
+        django_capture_on_commit_callbacks,
     ):
         key = services.dashboard_cache_key(vehicle.pk)
         cache.set(key, "con el código viejo")

@@ -46,9 +46,9 @@ export class VehicleService {
     if (!options.fresh && hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return of(hit.vehicle);
     }
-    return this.http.get<Vehicle>(`${this.baseUrl}/${id}/`).pipe(
-      tap((vehicle) => this.cache.set(id, { vehicle, fetchedAt: Date.now() })),
-    );
+    return this.http
+      .get<Vehicle>(`${this.baseUrl}/${id}/`)
+      .pipe(tap((vehicle) => this.cache.set(id, { vehicle, fetchedAt: Date.now() })));
   }
 
   /** Endpoint consolidado: vehicle + group + trips + fuelLoads + settlements
@@ -60,9 +60,9 @@ export class VehicleService {
     if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return of(hit.data);
     }
-    return this.http.get<Dashboard>(`${this.baseUrl}/${id}/dashboard/`).pipe(
-      tap((data) => this.dashboardCache.set(id, { data, fetchedAt: Date.now() })),
-    );
+    return this.http
+      .get<Dashboard>(`${this.baseUrl}/${id}/dashboard/`)
+      .pipe(tap((data) => this.dashboardCache.set(id, { data, fetchedAt: Date.now() })));
   }
 
   /** Limpia los caches de un vehículo (lista, detalle y dashboard). Llamar

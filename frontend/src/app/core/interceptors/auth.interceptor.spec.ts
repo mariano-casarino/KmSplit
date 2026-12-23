@@ -38,7 +38,9 @@ describe('authInterceptor: solo un 401 sin refresh cierra la sesión', () => {
     const errors: number[] = [];
     http.get(`${api}/vehicles/22/dashboard/`).subscribe({ error: (e) => errors.push(e.status) });
 
-    backend.expectOne(`${api}/vehicles/22/dashboard/`).flush({ detail: 'No.' }, { status, statusText: 'Error' });
+    backend
+      .expectOne(`${api}/vehicles/22/dashboard/`)
+      .flush({ detail: 'No.' }, { status, statusText: 'Error' });
 
     expect(errors).toEqual([status]);
     backend.expectNone(`${api}/auth/refresh/`);

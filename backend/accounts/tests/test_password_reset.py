@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import PasswordReset, User
+from accounts.models import PasswordReset
 
 pytestmark = pytest.mark.django_db
 
@@ -45,9 +45,7 @@ class TestPasswordResetRequest:
 
     def test_unregistered_email_returns_same_message(self):
         client = APIClient()
-        response = client.post(
-            "/api/auth/password-reset/request/", {"email": "nadie@test.com"}
-        )
+        response = client.post("/api/auth/password-reset/request/", {"email": "nadie@test.com"})
         assert response.status_code == 200
         assert "Si el email existe" in response.data["detail"]
         # no se crea ningún reset ni se manda mail
@@ -88,13 +86,16 @@ class TestPasswordResetRequest:
     def test_request_uses_brevo_api_when_configured(self, test_user, settings, monkeypatch):
         settings.BREVO_API_KEY = "xkeysib-test"
         sent = {}
-        status = {"value": 201}
 
         def fake_urlopen(request, timeout):
             sent["payload"] = json.loads(request.data)
             sent["api_key"] = {k.lower(): v for k, v in request.headers.items()}.get("api-key")
             sent["url"] = request.full_url
-            return type("FakeResp", (), {"status": 201, "__enter__": lambda s: s, "__exit__": lambda *a: None})()
+            return type(
+                "FakeResp",
+                (),
+                {"status": 201, "__enter__": lambda s: s, "__exit__": lambda *a: None},
+            )()
 
         monkeypatch.setattr("core.mail.urllib.request.urlopen", fake_urlopen)
 
@@ -266,7 +267,7 @@ def _confirm(client, email, code):
 
 
 class TestPasswordResetBruteForce:
-    """M-03: el límite de intentos es por email, lo comparten verify y confirm
+    """El límite de intentos es por email, lo comparten verify y confirm
     y pedir un código nuevo no lo reinicia."""
 
     def test_confirm_counts_wrong_codes(self, test_user, settings):

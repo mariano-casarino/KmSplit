@@ -26,9 +26,9 @@ export class TripService {
     if (!options.fresh && hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return of(hit.trips);
     }
-    return this.http.get<Trip[]>(`${this.baseUrl}/`, { params: { vehicle: vehicleId } }).pipe(
-      tap((trips) => this.listCache.set(vehicleId, { trips, fetchedAt: Date.now() })),
-    );
+    return this.http
+      .get<Trip[]>(`${this.baseUrl}/`, { params: { vehicle: vehicleId } })
+      .pipe(tap((trips) => this.listCache.set(vehicleId, { trips, fetchedAt: Date.now() })));
   }
 
   /** Limpia la lista cacheada de un vehículo. Llamar tras registrar/editar

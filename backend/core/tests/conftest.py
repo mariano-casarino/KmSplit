@@ -45,5 +45,7 @@ def family(make_user):
 @pytest.fixture
 def vehicle(family):
     return Vehicle.objects.create(
-        group=family["group"], name="Fiesta Test", current_km=1000,
+        group=family["group"],
+        name="Fiesta Test",
+        current_km=1000,
     )

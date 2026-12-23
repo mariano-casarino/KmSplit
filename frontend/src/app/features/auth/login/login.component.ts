@@ -159,15 +159,10 @@ export class LoginComponent implements AfterViewInit {
     document.body.appendChild(clone);
 
     const full = clone.getBoundingClientRect().width;
-    const s =
-      clone.querySelector<HTMLElement>('.intro-s')?.getBoundingClientRect()
-        .width ?? 0;
-    const m =
-      clone.querySelector<HTMLElement>('.intro-m')?.getBoundingClientRect()
-        .width ?? 0;
+    const s = clone.querySelector<HTMLElement>('.intro-s')?.getBoundingClientRect().width ?? 0;
+    const m = clone.querySelector<HTMLElement>('.intro-m')?.getBoundingClientRect().width ?? 0;
     const plit =
-      clone.querySelector<HTMLElement>('.intro-plit')?.getBoundingClientRect()
-        .width ?? 0;
+      clone.querySelector<HTMLElement>('.intro-plit')?.getBoundingClientRect().width ?? 0;
 
     clone.remove();
 
@@ -275,9 +270,7 @@ export class LoginComponent implements AfterViewInit {
     if (err instanceof Error && status === undefined) {
       this.googleError.set(err.message);
     } else if (status === 503) {
-      this.googleError.set(
-        String(detail ?? 'Google no está habilitado en este servidor.'),
-      );
+      this.googleError.set(String(detail ?? 'Google no está habilitado en este servidor.'));
     } else if (status === 400) {
       this.googleError.set(String(detail ?? 'No pudimos iniciar sesión con Google.'));
     } else {

@@ -18,10 +18,7 @@
       </div>
     }
     @if (canManage) {
-      <form
-        class="settings-card vehicle-edit-form"
-        [formGroup]="form"
-      >
+      <form class="settings-card vehicle-edit-form" [formGroup]="form">
         <div class="field-group">
           <label class="settings-label" for="vehicle-name">Nombre del auto</label>
           <input
@@ -61,8 +58,8 @@
               [placeholder]="vehicle()!.current_km"
             />
             <p class="muted settings-hint">
-              Es el km de la última carga/liquidación, o el que pusiste al crear el
-              vehículo. Se toma como base para la próxima.
+              Es el km de la última carga/liquidación, o el que pusiste al crear el vehículo. Se
+              toma como base para la próxima.
             </p>
           } @else {
             <div class="view-row">
@@ -197,17 +194,37 @@
               }
             </span>
             <p class="muted member-email">{{ member.user_email }}</p>
-            <span class="role-badge" [class]="'role-' + member.role">{{ roleLabel(member.role) }}</span>
+            <span class="role-badge" [class]="'role-' + member.role">{{
+              roleLabel(member.role)
+            }}</span>
           </div>
           <div class="member-actions">
             @if (canPromote(member)) {
-              <button class="member-btn" type="button" (click)="$event.stopPropagation(); changeRole(member, 'admin')">Promover</button>
+              <button
+                class="member-btn"
+                type="button"
+                (click)="$event.stopPropagation(); changeRole(member, 'admin')"
+              >
+                Promover
+              </button>
             }
             @if (canDemote(member)) {
-              <button class="member-btn" type="button" (click)="$event.stopPropagation(); changeRole(member, 'member')">Quitar admin</button>
+              <button
+                class="member-btn"
+                type="button"
+                (click)="$event.stopPropagation(); changeRole(member, 'member')"
+              >
+                Quitar admin
+              </button>
             }
             @if (canRemove(member)) {
-              <button class="member-btn member-btn--danger" type="button" (click)="$event.stopPropagation(); removeMember(member)">Eliminar</button>
+              <button
+                class="member-btn member-btn--danger"
+                type="button"
+                (click)="$event.stopPropagation(); removeMember(member)"
+              >
+                Eliminar
+              </button>
             }
           </div>
         </div>
@@ -222,7 +239,13 @@
   <app-confirm-dialog
     title="Guardar cambios"
     message="¿Confirmás guardar estos cambios?"
-    [warning]="kmWarning() ? '⚠️ Cambiaste el kilometraje actual. Los km registrados que no se hayan liquidado/facturado antes de ' + (form.get('current_km')?.value ?? '') + ' km no van a ser tenidos en cuenta en la próxima liquidación.' : null"
+    [warning]="
+      kmWarning()
+        ? '⚠️ Cambiaste el kilometraje actual. Los km registrados que no se hayan liquidado/facturado antes de ' +
+          (form.get('current_km')?.value ?? '') +
+          ' km no van a ser tenidos en cuenta en la próxima liquidación.'
+        : null
+    "
     confirmLabel="Sí, guardar"
     cancelLabel="No"
     variant="confirm"
@@ -281,7 +304,9 @@
         }
         <p class="muted member-profile-email">{{ member.user_email }}</p>
         <div class="member-profile-badge">
-          <span class="role-badge" [class]="'role-' + member.role">{{ roleLabel(member.role) }}</span>
+          <span class="role-badge" [class]="'role-' + member.role">{{
+            roleLabel(member.role)
+          }}</span>
           @if (member.user === currentUserId()) {
             <span class="muted">(vos)</span>
           }
@@ -289,9 +314,7 @@
         <p class="muted member-profile-joined">
           Integrante desde el {{ joinedLabel(member.joined_at) }}
         </p>
-        <button class="btn btn-success" type="button" (click)="closeMemberProfile()">
-          Cerrar
-        </button>
+        <button class="btn btn-success" type="button" (click)="closeMemberProfile()">Cerrar</button>
       } @else {
         <p class="dialog-text">No pudimos cargar este perfil.</p>
         <button class="btn" type="button" (click)="closeMemberProfile()">Cerrar</button>

@@ -23,6 +23,9 @@ export class SettlementService {
   }
 
   markDetailPaid(settlementId: number, detailId: number, paid: boolean): Observable<Settlement> {
-    return this.http.patch<Settlement>(`${this.baseUrl}/${settlementId}/details/${detailId}/mark_paid/`, { paid });
+    return this.http.patch<Settlement>(
+      `${this.baseUrl}/${settlementId}/details/${detailId}/mark_paid/`,
+      { paid },
+    );
   }
 }

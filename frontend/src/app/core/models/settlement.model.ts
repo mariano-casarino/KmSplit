@@ -10,7 +10,7 @@ export interface SettlementDetail {
   percentage: number;
   amount_owed: number;
   paid?: boolean;
-  /** Cuánto pagó al marcarse como pagada (M-10). Null si no pagó. */
+  /** Cuánto pagó al marcarse como pagada. Null si no pagó. */
   paid_amount?: number | null;
   paid_at?: string | null;
   paid_by?: number | null;
@@ -33,6 +33,6 @@ export interface Settlement {
   created_at: string;
   details: SettlementDetail[];
   /** No manejó ningún integrante y los km sin registrar se repartieron en
-   *  partes iguales. Opcional: el back anterior a M-09 no lo manda. */
+   *  partes iguales. Opcional: un back anterior a este campo no lo manda. */
   equal_split?: boolean;
 }

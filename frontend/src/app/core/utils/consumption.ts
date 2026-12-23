@@ -179,7 +179,7 @@ export function estimateOpenPeriod(input: FuelEstimateInput): OpenPeriodFuelEsti
   // activos que manejaron, con la misma regla que `recalculate_settlement` en
   // el backend. Quien ya no está en el grupo paga sus km, pero no entra en el
   // reparto.
-  // Si no manejó ningún integrante, van en partes iguales entre todos (M-09).
+  // Si no manejó ningún integrante, van en partes iguales entre todos.
   const activeIds = new Set(activeUserIds);
   let splitUserIds = splitUnassignedAllMembers
     ? activeIds
@@ -188,9 +188,7 @@ export function estimateOpenPeriod(input: FuelEstimateInput): OpenPeriodFuelEsti
   const shareCount = splitUserIds.size || 1;
 
   const perKmCost =
-    kmPerLiter !== null && pricePerLiter !== null
-      ? pricePerLiter / kmPerLiter
-      : (costPerKm ?? 0);
+    kmPerLiter !== null && pricePerLiter !== null ? pricePerLiter / kmPerLiter : (costPerKm ?? 0);
 
   const members: MemberFuelEstimate[] = activeUserIds.map((userId) => {
     const km = registeredByUser.get(userId) ?? 0;

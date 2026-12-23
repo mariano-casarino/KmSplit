@@ -1,0 +1,6 @@
+# Herramientas de desarrollo y CI. La imagen de producción instala solo
+# requirements.txt; la de docker-compose instala este archivo.
+-r requirements.txt
+pytest==9.0.3
+pytest-django==4.9.0
+ruff==0.17.8

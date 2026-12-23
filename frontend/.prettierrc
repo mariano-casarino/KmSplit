@@ -1,6 +1,8 @@
 {
   "printWidth": 100,
   "singleQuote": true,
+  "endOfLine": "auto",
+  "htmlWhitespaceSensitivity": "css",
   "overrides": [
     {
       "files": "*.html",

@@ -1,0 +1,10 @@
+# Lint y formato del backend. La CI corre `ruff check` y `ruff format --check`.
+target-version = "py312"
+# 100 y no los 88 por defecto: es el ancho con el que está escrito el código
+# (y el printWidth del frontend).
+line-length = 100
+# Las migraciones las genera Django: no se lintean ni se reformatean.
+extend-exclude = ["migrations"]
+
+[lint]
+select = ["E", "F", "I", "B"]

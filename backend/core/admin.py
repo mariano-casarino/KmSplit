@@ -39,7 +39,15 @@ class VehicleAdmin(admin.ModelAdmin):
 
 @admin.register(Trip)
 class TripAdmin(admin.ModelAdmin):
-    list_display = ("vehicle", "user", "trip_date", "start_km", "end_km", "km_traveled", "settlement")
+    list_display = (
+        "vehicle",
+        "user",
+        "trip_date",
+        "start_km",
+        "end_km",
+        "km_traveled",
+        "settlement",
+    )
     list_filter = ("vehicle", "user")
     date_hierarchy = "trip_date"
 

@@ -1,12 +1,13 @@
-"""M-10: un pago marcado tiene que tener en cuenta el monto.
+"""Un pago marcado tiene que tener en cuenta el monto.
 
 Antes el recálculo conservaba "pagado" aunque la parte cambiara: Lucía pagaba
 $5.500, se corregía un viaje, pasaba a deber $6.500 y seguía figurando pagada.
 
-Ahora (D5 A con tolerancia) se guarda cuánto pagó. Al recalcular, el monto
+Ahora se guarda cuánto pagó. Al recalcular, el monto
 nuevo se compara siempre contra lo pagado: si la diferencia es de hasta $0,05
 sigue pagada; si es mayor, pasa a sin pagar y el front muestra la diferencia.
 """
+
 from decimal import Decimal
 
 import pytest
@@ -21,7 +22,11 @@ pytestmark = pytest.mark.django_db
 
 def create_trip(vehicle, user, start_km, end_km):
     trip = Trip.objects.create(
-        vehicle=vehicle, user=user, trip_date="2026-07-01", start_km=start_km, end_km=end_km,
+        vehicle=vehicle,
+        user=user,
+        trip_date="2026-07-01",
+        start_km=start_km,
+        end_km=end_km,
     )
     services.assign_and_recalculate_trip(trip)
     return trip
@@ -42,7 +47,8 @@ def loader_client(family):
 def mark(client, settlement, detail, paid):
     response = client.patch(
         f"/api/settlements/{settlement.id}/details/{detail.id}/mark_paid/",
-        {"paid": paid}, format="json",
+        {"paid": paid},
+        format="json",
     )
     assert response.status_code == 200, response.data
     return response
@@ -62,8 +68,11 @@ def period(family, vehicle):
     owner_trip = create_trip(vehicle, owner, 1000, 1045)
     create_trip(vehicle, admin, 1045, 1100)
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=owner, load_date="2026-07-10",
-        odometer_km=1100, amount=Decimal("10000.00"),
+        vehicle=vehicle,
+        loaded_by=owner,
+        load_date="2026-07-10",
+        odometer_km=1100,
+        amount=Decimal("10000.00"),
     )
     settlement = services.create_settlement_for_fuel_load(fuel_load)
     mark(loader_client(family), settlement, part(settlement, admin), True)
@@ -124,9 +133,16 @@ class TestRecalculation:
         assert lucia.paid is True
         assert lucia.paid_amount == Decimal("5500.00")
 
-    @pytest.mark.parametrize("difference, still_paid", [
-        ("-0.06", False), ("-0.05", True), ("0.00", True), ("0.05", True), ("0.06", False),
-    ])
+    @pytest.mark.parametrize(
+        "difference, still_paid",
+        [
+            ("-0.06", False),
+            ("-0.05", True),
+            ("0.00", True),
+            ("0.05", True),
+            ("0.06", False),
+        ],
+    )
     def test_tolerance_edges(self, family, period, difference, still_paid):
         """La parte sigue en $5.500; lo pagado difiere en `difference`."""
         settlement = period["settlement"]
@@ -148,7 +164,8 @@ class TestRecalculation:
         $0,06, así que pasa a sin pagar aunque el salto sea de $0,03."""
         settlement = period["settlement"]
         SettlementDetail.objects.filter(settlement=settlement, user=family["admin"]).update(
-            amount_owed=Decimal("5499.97"), paid_amount=Decimal("5499.94"),
+            amount_owed=Decimal("5499.97"),
+            paid_amount=Decimal("5499.94"),
         )
 
         services.recalculate_settlement(settlement)
@@ -160,7 +177,8 @@ class TestRecalculation:
     def test_unpaid_part_within_tolerance_is_paid_again(self, family, period):
         settlement = period["settlement"]
         SettlementDetail.objects.filter(settlement=settlement, user=family["admin"]).update(
-            paid=False, paid_amount=Decimal("5500.02"),
+            paid=False,
+            paid_amount=Decimal("5500.02"),
         )
 
         services.recalculate_settlement(settlement)
@@ -206,7 +224,8 @@ class TestPaymentsBeforeThisChange:
     def test_different_amount_goes_back_to_unpaid(self, family, period):
         settlement = period["settlement"]
         SettlementDetail.objects.filter(settlement=settlement, user=family["admin"]).update(
-            paid_amount=None, amount_owed=Decimal("4000.00"),
+            paid_amount=None,
+            amount_owed=Decimal("4000.00"),
         )
 
         services.recalculate_settlement(settlement)
@@ -224,8 +243,11 @@ def test_someone_who_paid_and_stops_taking_part_keeps_a_row(family, vehicle, mak
     owner = family["owner"]
     create_trip(vehicle, owner, 1000, 1040)
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=owner, load_date="2026-07-10",
-        odometer_km=1100, amount=Decimal("10000.00"),
+        vehicle=vehicle,
+        loaded_by=owner,
+        load_date="2026-07-10",
+        odometer_km=1100,
+        amount=Decimal("10000.00"),
     )
     settlement = services.create_settlement_for_fuel_load(fuel_load)
     ana = make_user("Ana", "ana@test.com")
@@ -269,8 +291,11 @@ class TestMoneyToRefundIsNeverLost:
         owner = family["owner"]
         owner_trip = create_trip(vehicle, owner, 1000, 1040)
         fuel_load = FuelLoad.objects.create(
-            vehicle=vehicle, loaded_by=owner, load_date="2026-07-10",
-            odometer_km=1100, amount=Decimal("10000.00"),
+            vehicle=vehicle,
+            loaded_by=owner,
+            load_date="2026-07-10",
+            odometer_km=1100,
+            amount=Decimal("10000.00"),
         )
         settlement = services.create_settlement_for_fuel_load(fuel_load)
         ana = make_user("Ana", "ana@test.com")
@@ -278,7 +303,9 @@ class TestMoneyToRefundIsNeverLost:
         ana_trip = create_trip(vehicle, ana, 1040, 1070)
         mark(loader_client(family), settlement, part(settlement, ana), True)
         if paid_before_this_change:
-            SettlementDetail.objects.filter(settlement=settlement, user=ana).update(paid_amount=None)
+            SettlementDetail.objects.filter(settlement=settlement, user=ana).update(
+                paid_amount=None
+            )
 
         services.delete_trip_and_recalculate(ana_trip)
         self.assert_refund_row(settlement, ana, Decimal("3000.00"))

@@ -343,13 +343,21 @@ describe('resaltado de notificaciones sin record_id', () => {
   ];
 
   it('con record_id pide ese registro exacto', () => {
-    const raw = highlightRequestFor({ kind: 'trip', recordId: 12, createdAt: '2026-09-27T10:00:00Z' });
+    const raw = highlightRequestFor({
+      kind: 'trip',
+      recordId: 12,
+      createdAt: '2026-09-27T10:00:00Z',
+    });
     expect(raw).toBe('trip-12');
     expect(parseHighlightRequest(raw)).toEqual({ mode: 'record', key: 'trip-12' });
   });
 
   it('sin record_id pide "el de ese tipo más reciente a la fecha del aviso"', () => {
-    const raw = highlightRequestFor({ kind: 'trip', recordId: null, createdAt: '2026-09-25T18:00:00Z' });
+    const raw = highlightRequestFor({
+      kind: 'trip',
+      recordId: null,
+      createdAt: '2026-09-25T18:00:00Z',
+    });
     expect(raw).toBe('kind:trip@2026-09-25');
     expect(parseHighlightRequest(raw)).toEqual({
       mode: 'latest-of-kind',

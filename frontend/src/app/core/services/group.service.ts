@@ -52,9 +52,9 @@ export class GroupService {
     if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return of(hit.group);
     }
-    return this.http.get<Group>(`${this.baseUrl}/${id}/`).pipe(
-      tap((group) => this.cache.set(id, { group, fetchedAt: Date.now() })),
-    );
+    return this.http
+      .get<Group>(`${this.baseUrl}/${id}/`)
+      .pipe(tap((group) => this.cache.set(id, { group, fetchedAt: Date.now() })));
   }
 
   /** Limpia todos los caches de grupos (lista + detalles pedidos). Llamar
@@ -65,15 +65,15 @@ export class GroupService {
   }
 
   create(name: string): Observable<Group> {
-    return this.http.post<Group>(`${this.baseUrl}/`, { name }).pipe(
-      tap(() => (this.listCache = null)),
-    );
+    return this.http
+      .post<Group>(`${this.baseUrl}/`, { name })
+      .pipe(tap(() => (this.listCache = null)));
   }
 
   join(inviteCode: string): Observable<Group> {
-    return this.http.post<Group>(`${this.baseUrl}/join/`, { invite_code: inviteCode }).pipe(
-      tap(() => (this.listCache = null)),
-    );
+    return this.http
+      .post<Group>(`${this.baseUrl}/join/`, { invite_code: inviteCode })
+      .pipe(tap(() => (this.listCache = null)));
   }
 
   leave(groupId: number): Observable<{ detail: string }> {
@@ -82,7 +82,7 @@ export class GroupService {
       .pipe(tap(() => this.invalidate()));
   }
 
-  /** Genera un código de invitación nuevo; el anterior deja de servir (W-04). */
+  /** Genera un código de invitación nuevo; el anterior deja de servir. */
   regenerateInviteCode(groupId: number): Observable<Group> {
     return this.http
       .post<Group>(`${this.baseUrl}/${groupId}/invite-code/`, {})

@@ -12,13 +12,16 @@ def km_range(start_field, end_field):
     """Tramo de km semiabierto [inicio, fin): uno puede empezar justo donde
     termina otro (viajes o períodos consecutivos) sin contar como superpuesto."""
     return models.Func(
-        models.F(start_field), models.F(end_field), RangeBoundary(),
-        function="int4range", output_field=IntegerRangeField(),
+        models.F(start_field),
+        models.F(end_field),
+        RangeBoundary(),
+        function="int4range",
+        output_field=IntegerRangeField(),
     )
 
 
 def no_km_overlap(name, start_field, end_field):
-    """Red de seguridad de M-07: la base rechaza dos tramos superpuestos del
+    """Red de seguridad: la base rechaza dos tramos superpuestos del
     mismo vehículo aunque la validación no se entere (requests concurrentes)."""
     return ExclusionConstraint(
         name=name,
@@ -50,7 +53,7 @@ class Group(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="groups_created"
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    # M-13: salió el último integrante y el grupo tenía historial. Se conserva
+    # Salió el último integrante y el grupo tenía historial. Se conserva
     # -> todo, pero no aparece en ningún listado y nadie se puede unir.
     archived_at = models.DateTimeField(null=True, blank=True)
 
@@ -98,9 +101,7 @@ class GroupMembership(models.Model):
     removed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["group", "user"], name="unique_group_user")
-        ]
+        constraints = [models.UniqueConstraint(fields=["group", "user"], name="unique_group_user")]
 
     def __str__(self):
         return f"{self.user} en {self.group} ({self.role})"
@@ -148,11 +149,15 @@ class FuelLoad(models.Model):
     # Un monto en cero o negativo arma una liquidación en la que todos "deben"
     # plata negativa; litros en cero rompen la estimación del período.
     amount = models.DecimalField(
-        max_digits=12, decimal_places=2,
+        max_digits=12,
+        decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"), message=FUEL_AMOUNT_MIN_MESSAGE)],
     )
     liters = models.DecimalField(
-        max_digits=6, decimal_places=2, null=True, blank=True,
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
         validators=[MinValueValidator(Decimal("0.01"), message=FUEL_LITERS_MIN_MESSAGE)],
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -214,7 +219,9 @@ class Settlement(models.Model):
                 name="settlement_vehicle_km_idx",
             )
         ]
-        constraints = [no_km_overlap("settlement_km_no_overlap", "period_start_km", "period_end_km")]
+        constraints = [
+            no_km_overlap("settlement_km_no_overlap", "period_start_km", "period_end_km")
+        ]
 
     def __str__(self):
         return f"Liquidación {self.vehicle.name} ({self.period_start_km}-{self.period_end_km} km)"
@@ -272,11 +279,15 @@ class SettlementDetail(models.Model):
         max_digits=8,
         decimal_places=2,
         default=0,
-        help_text='Porción de km sin asignar repartida equitativamente (puede tener decimales)',
+        help_text="Porción de km sin asignar repartida equitativamente (puede tener decimales)",
     )
     km_driven = models.DecimalField(
-        max_digits=8, decimal_places=2, editable=False,
-        help_text= 'registered_km + unassigned_km_share, usado para el %. Lo calcula core/services.py'
+        max_digits=8,
+        decimal_places=2,
+        editable=False,
+        help_text=(
+            "registered_km + unassigned_km_share, usado para el %. Lo calcula core/services.py"
+        ),
     )
     percentage = models.DecimalField(max_digits=5, decimal_places=2)
     amount_owed = models.DecimalField(max_digits=12, decimal_places=2)

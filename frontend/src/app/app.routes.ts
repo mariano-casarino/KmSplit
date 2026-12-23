@@ -51,9 +51,7 @@ export const routes: Routes = [
     path: 'grupos/unirse',
     canActivate: [authGuard],
     loadComponent: () =>
-      import('./features/groups/group-join/group-join.component').then(
-        (m) => m.GroupJoinComponent,
-      ),
+      import('./features/groups/group-join/group-join.component').then((m) => m.GroupJoinComponent),
   },
 
   {

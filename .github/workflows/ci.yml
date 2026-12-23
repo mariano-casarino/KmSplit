@@ -26,7 +26,7 @@ jobs:
     # motor daría una confianza falsa.
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18 # la misma versión mayor que producción
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -44,16 +44,27 @@ jobs:
         working-directory: backend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
+      # requirements-dev.txt incluye requirements.txt y suma pytest y ruff.
       - name: Instalar dependencias
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
+
+      # Lint y formato van primero: tardan segundos y no necesitan la base.
+      # La configuración está en backend/ruff.toml.
+      - name: Lint (ruff check)
+        run: ruff check --output-format=github .
+
+      - name: Formato (ruff format --check)
+        run: ruff format --check .
 
       # El Dockerfile corre `migrate` en cada arranque, así que un cambio de
       # modelo sin migración NO se rompe en el deploy: se aplica a medias y la
@@ -86,9 +97,9 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -96,6 +107,11 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      # Formato antes que los tests: tarda segundos. La configuración está en
+      # frontend/.prettierrc.
+      - name: Formato (prettier --check)
+        run: npm run format:check
 
       - name: Correr tests
         run: npm test

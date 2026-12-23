@@ -45,7 +45,7 @@ const group = {
   ],
 };
 
-describe('AdminComponent (km actuales, M-06)', () => {
+describe('AdminComponent (km actuales)', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
@@ -57,7 +57,9 @@ describe('AdminComponent (km actuales, M-06)', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: { get: (name: string) => (name === 'id' ? '3' : null) } } },
+          useValue: {
+            snapshot: { paramMap: { get: (name: string) => (name === 'id' ? '3' : null) } },
+          },
         },
       ],
     }).compileComponents();
@@ -154,7 +156,7 @@ describe('AdminComponent (km actuales, M-06)', () => {
   });
 });
 
-describe('AdminComponent (código de invitación, W-04)', () => {
+describe('AdminComponent (código de invitación)', () => {
   let http: HttpTestingController;
 
   const sofia = {
@@ -175,7 +177,9 @@ describe('AdminComponent (código de invitación, W-04)', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: { get: (name: string) => (name === 'id' ? '3' : null) } } },
+          useValue: {
+            snapshot: { paramMap: { get: (name: string) => (name === 'id' ? '3' : null) } },
+          },
         },
       ],
     }).compileComponents();
@@ -200,7 +204,9 @@ describe('AdminComponent (código de invitación, W-04)', () => {
   }
 
   function newCodeButton(fixture: ReturnType<typeof render>): HTMLButtonElement | undefined {
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('button'),
+    ) as HTMLButtonElement[];
     return buttons.find((b) => b.textContent?.includes('Generar nuevo código'));
   }
 
@@ -212,7 +218,9 @@ describe('AdminComponent (código de invitación, W-04)', () => {
     expect(text(fixture)).toContain('El código actual va a dejar de funcionar');
 
     fixture.componentInstance.confirmRegenerateCode();
-    const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/groups/7/invite-code/'));
+    const req = http.expectOne(
+      (r) => r.method === 'POST' && r.url.endsWith('/groups/7/invite-code/'),
+    );
     req.flush({ ...group, invite_code: 'NUEVO123' });
     fixture.detectChanges();
 
@@ -243,7 +251,9 @@ describe('AdminComponent (código de invitación, W-04)', () => {
       );
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain('Solo el dueño o un administrador puede generar un código nuevo.');
+    expect(text(fixture)).toContain(
+      'Solo el dueño o un administrador puede generar un código nuevo.',
+    );
   });
 
   it('un integrante sin rol de admin no ve el botón', () => {

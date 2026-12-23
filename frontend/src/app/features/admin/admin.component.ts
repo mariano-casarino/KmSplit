@@ -25,7 +25,14 @@ import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dial
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AvatarComponent, BottomNavComponent, BackButtonComponent, ConfirmDialogComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    AvatarComponent,
+    BottomNavComponent,
+    BackButtonComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,7 +54,7 @@ export class AdminComponent implements OnInit {
   toggleSaved = signal(false);
   toggleError = signal<string | null>(null);
   codeCopied = signal(false);
-  /** Generar un código de invitación nuevo (W-04): diálogo, en curso y error. */
+  /** Generar un código de invitación nuevo: diálogo, en curso y error. */
   regenerateDialog = signal(false);
   regeneratingCode = signal(false);
   codeError = signal<string | null>(null);
@@ -72,13 +79,13 @@ export class AdminComponent implements OnInit {
   confirmDialog = signal<boolean>(false);
   kmWarning = signal(false);
 
-removeDialog = signal<boolean>(false);
-memberToRemove = signal<GroupMembership | null>(null);
+  removeDialog = signal<boolean>(false);
+  memberToRemove = signal<GroupMembership | null>(null);
 
-/** Perfil del integrante abierto al tocar su nombre (acceso rápido). */
-profileMember = signal<GroupMembership | null>(null);
-profileMemberUser = signal<User | null>(null);
-loadingProfile = signal(false);
+  /** Perfil del integrante abierto al tocar su nombre (acceso rápido). */
+  profileMember = signal<GroupMembership | null>(null);
+  profileMemberUser = signal<User | null>(null);
+  loadingProfile = signal(false);
 
   currentUserId = signal(0);
   myRole = signal<GroupRole | null>(null);
@@ -91,7 +98,7 @@ loadingProfile = signal(false);
     (this.group()?.members ?? []).filter((m) => m.is_active),
   );
 
-  /** Con liquidaciones el km se actualiza solo con cada carga (M-06). Si el
+  /** Con liquidaciones el km se actualiza solo con cada carga. Si el
    *  back todavía no manda el dato, se edita como antes. */
   readonly kmEditable = computed(() => this.vehicle()?.current_km_editable !== false);
 
@@ -159,9 +166,7 @@ loadingProfile = signal(false);
     if (!vehicle) return;
 
     if (!this.canManage) {
-      this.toggleError.set(
-        'Solo el administrador del grupo puede cambiar esta opción.',
-      );
+      this.toggleError.set('Solo el administrador del grupo puede cambiar esta opción.');
       return;
     }
 
@@ -376,10 +381,7 @@ loadingProfile = signal(false);
   }
 
   fullName(profile: User): string {
-    return [profile.first_name, profile.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
+    return [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
   }
 
   joinedLabel(value: string): string {

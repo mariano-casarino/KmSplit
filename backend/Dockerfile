@@ -9,8 +9,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev gcc \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Sin argumento (Railway) instala solo lo de producción. docker-compose pasa
+# requirements-dev.txt para poder correr los tests en el contenedor.
+ARG REQUIREMENTS_FILE=requirements.txt
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r ${REQUIREMENTS_FILE}
 
 COPY . .
 

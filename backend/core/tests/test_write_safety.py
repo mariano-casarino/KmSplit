@@ -1,5 +1,6 @@
-"""M-07: escrituras completas o nada, efectos externos después del commit y
+"""Escrituras completas o nada, efectos externos después del commit y
 restricciones de km en la base."""
+
 from decimal import Decimal
 from unittest import mock
 
@@ -22,28 +23,47 @@ def client_for(user, raise_errors=True):
 
 
 def post_trip(client, vehicle, start_km, end_km):
-    return client.post("/api/trips/", {
-        "vehicle": vehicle.id, "trip_date": "2026-07-01", "start_km": start_km, "end_km": end_km,
-    }, format="json")
+    return client.post(
+        "/api/trips/",
+        {
+            "vehicle": vehicle.id,
+            "trip_date": "2026-07-01",
+            "start_km": start_km,
+            "end_km": end_km,
+        },
+        format="json",
+    )
 
 
 def post_fuel_load(client, vehicle, odometer_km, amount="10000.00"):
-    return client.post("/api/fuel-loads/", {
-        "vehicle": vehicle.id, "load_date": "2026-07-10", "odometer_km": odometer_km,
-        "amount": amount, "liters": "20.00",
-    }, format="json")
+    return client.post(
+        "/api/fuel-loads/",
+        {
+            "vehicle": vehicle.id,
+            "load_date": "2026-07-10",
+            "odometer_km": odometer_km,
+            "amount": amount,
+            "liters": "20.00",
+        },
+        format="json",
+    )
 
 
 @pytest.fixture
 def settled(family, vehicle):
     """Un período (1000, 1100) de $10.000 con viajes de Mariano y Lucía."""
-    Trip.objects.create(vehicle=vehicle, user=family["owner"], trip_date="2026-07-01",
-                        start_km=1000, end_km=1040)
-    Trip.objects.create(vehicle=vehicle, user=family["admin"], trip_date="2026-07-01",
-                        start_km=1040, end_km=1070)
+    Trip.objects.create(
+        vehicle=vehicle, user=family["owner"], trip_date="2026-07-01", start_km=1000, end_km=1040
+    )
+    Trip.objects.create(
+        vehicle=vehicle, user=family["admin"], trip_date="2026-07-01", start_km=1040, end_km=1070
+    )
     fuel_load = FuelLoad.objects.create(
-        vehicle=vehicle, loaded_by=family["owner"], load_date="2026-07-10",
-        odometer_km=1100, amount=Decimal("10000.00"),
+        vehicle=vehicle,
+        loaded_by=family["owner"],
+        load_date="2026-07-10",
+        odometer_km=1100,
+        amount=Decimal("10000.00"),
     )
     return services.create_settlement_for_fuel_load(fuel_load)
 
@@ -57,13 +77,17 @@ def snapshot(settlement):
 
 def fail_recalculation(monkeypatch):
     """El recálculo falla después de borrar las partes viejas."""
+
     def boom(units):
         raise RuntimeError("falla simulada del recálculo")
+
     monkeypatch.setattr(services, "_hundredths", boom)
 
 
 class TestAllOrNothing:
-    def test_a_failed_recalculation_leaves_everything_as_it_was(self, family, vehicle, settled, monkeypatch):
+    def test_a_failed_recalculation_leaves_everything_as_it_was(
+        self, family, vehicle, settled, monkeypatch
+    ):
         before = snapshot(settled)
         fail_recalculation(monkeypatch)
 
@@ -99,7 +123,9 @@ class TestAllOrNothing:
 class TestAfterCommit:
     """Cache, notificaciones y backup a Sheets van después del commit."""
 
-    def test_nothing_leaves_before_the_commit(self, family, vehicle, django_capture_on_commit_callbacks):
+    def test_nothing_leaves_before_the_commit(
+        self, family, vehicle, django_capture_on_commit_callbacks
+    ):
         client = client_for(family["owner"])
         client.get(f"/api/vehicles/{vehicle.id}/dashboard/")
         key = services.dashboard_cache_key(vehicle.id)
@@ -118,16 +144,19 @@ class TestAfterCommit:
         assert Notification.objects.filter(kind="trip").count() == 2
         assert cache.get(key) is None
 
-    def test_a_failed_write_sends_nothing(self, family, vehicle, settled, monkeypatch, settings,
-                                          django_capture_on_commit_callbacks):
+    def test_a_failed_write_sends_nothing(
+        self, family, vehicle, settled, monkeypatch, settings, django_capture_on_commit_callbacks
+    ):
         # fijo el filtro de grupo para no depender de SHEETS_GROUP_NAME del .env
         settings.SHEETS_GROUP_NAME = "Familia Test"
         client = client_for(family["member"], raise_errors=False)
         client.get(f"/api/vehicles/{vehicle.id}/dashboard/")
         fail_recalculation(monkeypatch)
 
-        with mock.patch("core.signals.notify_sheets") as sheets, \
-                django_capture_on_commit_callbacks(execute=True):
+        with (
+            mock.patch("core.signals.notify_sheets") as sheets,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             response = post_trip(client, vehicle, 1070, 1100)
 
         assert response.status_code == 500
@@ -138,11 +167,12 @@ class TestAfterCommit:
 
 class TestKmRangesInTheDatabase:
     """Rangos semiabiertos [inicio, fin): un viaje o un período puede empezar
-    justo donde termina el anterior, como pasa en producción (15055)."""
+    justo donde termina el anterior (por ejemplo, 15000-15055 y 15055-15120)."""
 
     def create_trip(self, vehicle, user, start_km, end_km):
-        return Trip.objects.create(vehicle=vehicle, user=user, trip_date="2026-07-01",
-                                   start_km=start_km, end_km=end_km)
+        return Trip.objects.create(
+            vehicle=vehicle, user=user, trip_date="2026-07-01", start_km=start_km, end_km=end_km
+        )
 
     def test_consecutive_trips_are_allowed(self, family, vehicle):
         self.create_trip(vehicle, family["owner"], 15000, 15055)
@@ -168,10 +198,20 @@ class TestKmRangesInTheDatabase:
         self.create_trip(other, family["owner"], 15000, 15055)
 
     def settlement(self, vehicle, loader, start_km, end_km):
-        fuel_load = FuelLoad.objects.create(vehicle=vehicle, loaded_by=loader, load_date="2026-07-10",
-                                            odometer_km=end_km, amount=Decimal("1000.00"))
-        return Settlement.objects.create(vehicle=vehicle, fuel_load=fuel_load, period_start_km=start_km,
-                                         period_end_km=end_km, total_amount=fuel_load.amount)
+        fuel_load = FuelLoad.objects.create(
+            vehicle=vehicle,
+            loaded_by=loader,
+            load_date="2026-07-10",
+            odometer_km=end_km,
+            amount=Decimal("1000.00"),
+        )
+        return Settlement.objects.create(
+            vehicle=vehicle,
+            fuel_load=fuel_load,
+            period_start_km=start_km,
+            period_end_km=end_km,
+            total_amount=fuel_load.amount,
+        )
 
     def test_consecutive_periods_are_allowed(self, family, vehicle):
         self.settlement(vehicle, family["owner"], 1000, 1100)

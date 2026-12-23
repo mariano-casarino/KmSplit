@@ -24,7 +24,11 @@ def validate_image_data_uri(value):
         raise serializers.ValidationError(
             "La foto es demasiado grande. Probá con una imagen más liviana."
         )
-    if value.startswith("data:image/") or value.startswith("http://") or value.startswith("https://"):
+    if (
+        value.startswith("data:image/")
+        or value.startswith("http://")
+        or value.startswith("https://")
+    ):
         return value
     raise serializers.ValidationError(
         "La foto debe ser una imagen base64 (data:image/...) o una URL."

@@ -19,9 +19,7 @@ class TestLeaveGroup:
         response = auth_client(custom).post(f"/api/groups/{family['group'].id}/leave/")
         assert response.status_code == 200
 
-        membership = GroupMembership.objects.get(
-            group=family["group"], user=custom
-        )
+        membership = GroupMembership.objects.get(group=family["group"], user=custom)
         assert membership.is_active is False
 
         # el grupo ya no aparece en la lista del usuario
@@ -106,9 +104,19 @@ class TestWhatAnExMemberGets:
             sofia = make_user("Sofía", "sofia.queda@test.com")
             GroupMembership.objects.create(group=group, user=sofia, role="member")
         if request.param == "archivado":
-            assert client.post("/api/trips/", {
-                "vehicle": vehicle.id, "trip_date": "2026-07-01", "start_km": 1000, "end_km": 1080,
-            }, format="json").status_code == 201
+            assert (
+                client.post(
+                    "/api/trips/",
+                    {
+                        "vehicle": vehicle.id,
+                        "trip_date": "2026-07-01",
+                        "start_km": 1000,
+                        "end_km": 1080,
+                    },
+                    format="json",
+                ).status_code
+                == 201
+            )
 
         assert client.post(f"/api/groups/{group.id}/leave/").status_code == 200
 
@@ -120,7 +128,11 @@ class TestWhatAnExMemberGets:
         return {"client": client, "group_id": group.id, "vehicle_id": vehicle.id}
 
     def test_the_group_the_vehicle_and_its_dashboard_are_404(self, left_group):
-        client, group_id, vehicle_id = left_group["client"], left_group["group_id"], left_group["vehicle_id"]
+        client, group_id, vehicle_id = (
+            left_group["client"],
+            left_group["group_id"],
+            left_group["vehicle_id"],
+        )
 
         for url in (
             f"/api/groups/{group_id}/",

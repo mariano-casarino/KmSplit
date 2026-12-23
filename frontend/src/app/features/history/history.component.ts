@@ -159,9 +159,7 @@ export class HistoryComponent implements OnInit, OnDestroy {
         settlements.forEach((s) => map.set(s.fuel_load, s.id));
         this.fuelLoadToSettlement.set(map);
 
-        const membership = user
-          ? group.members.find((m) => m.user === user.id)
-          : undefined;
+        const membership = user ? group.members.find((m) => m.user === user.id) : undefined;
         this.currentUserRole.set(membership?.role ?? null);
         this.computeGapAfterIds();
         this.loading.set(false);
@@ -245,14 +243,10 @@ export class HistoryComponent implements OnInit, OnDestroy {
   );
 
   /** Quedan registros ocultos detrás de "Ver más"? */
-  readonly hasMoreRecords = computed(
-    () => this.visibleCount() < this.records().length,
-  );
+  readonly hasMoreRecords = computed(() => this.visibleCount() < this.records().length);
 
   /** La lista es más larga que la página inicial (para ofrecer "Ver menos"). */
-  readonly canCollapseRecords = computed(
-    () => this.records().length > HISTORY_PAGE_SIZE,
-  );
+  readonly canCollapseRecords = computed(() => this.records().length > HISTORY_PAGE_SIZE);
 
   /**
    * Recorre CADA período (cada liquidación cerrada + el período abierto
@@ -371,14 +365,10 @@ export class HistoryComponent implements OnInit, OnDestroy {
   });
 
   /** Total de km que quedaron sin registrar (suma de todos los huecos). */
-  readonly gapsTotalKm = computed(() =>
-    this.kmGaps().reduce((acc, g) => acc + g.gapSize, 0),
-  );
+  readonly gapsTotalKm = computed(() => this.kmGaps().reduce((acc, g) => acc + g.gapSize, 0));
 
   /** Cantidad de períodos distintos con huecos, para el contador del header. */
-  readonly gapsPeriodCount = computed(
-    () => new Set(this.kmGaps().map((g) => g.periodLabel)).size,
-  );
+  readonly gapsPeriodCount = computed(() => new Set(this.kmGaps().map((g) => g.periodLabel)).size);
 
   /** "X km sin registrar" o "X km sin registrar en N períodos" según cuántos. */
   readonly gapsSummary = computed(() => {
@@ -394,9 +384,7 @@ export class HistoryComponent implements OnInit, OnDestroy {
   );
 
   /** Huecos que siguen ocultos detrás del "Ver más". */
-  readonly remainingGaps = computed(
-    () => this.kmGaps().length - this.visibleGaps().length,
-  );
+  readonly remainingGaps = computed(() => this.kmGaps().length - this.visibleGaps().length);
 
   /** Hay huecos ocultos tras el "ver más"? */
   readonly hasMoreGaps = computed(() => this.kmGaps().length > 1);
@@ -414,9 +402,7 @@ export class HistoryComponent implements OnInit, OnDestroy {
 
   /** Suma una página más de registros (15). */
   showMoreRecords(): void {
-    this.visibleCount.update((count) =>
-      Math.min(count + HISTORY_PAGE_SIZE, this.records().length),
-    );
+    this.visibleCount.update((count) => Math.min(count + HISTORY_PAGE_SIZE, this.records().length));
   }
 
   /** Despliega todos los registros de la pestaña actual. */

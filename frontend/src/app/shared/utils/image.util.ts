@@ -64,13 +64,9 @@ export function fileToCompressedDataUri(
 
         // bajamos la calidad hasta entrar en el presupuesto y, si con calidad
         // no alcanza, achicamos un poco más la imagen
-        const candidates: string[] = [quality, 0.6, 0.5, 0.4].map((q) =>
-          draw(width, height, q),
-        );
+        const candidates: string[] = [quality, 0.6, 0.5, 0.4].map((q) => draw(width, height, q));
         for (const factor of [0.8, 0.65]) {
-          candidates.push(
-            draw(Math.round(width * factor), Math.round(height * factor), 0.5),
-          );
+          candidates.push(draw(Math.round(width * factor), Math.round(height * factor), 0.5));
         }
 
         // si ni así entra (imagen muy ruidosa), va la primera: pesa un poco más
