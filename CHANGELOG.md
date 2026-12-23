@@ -9,6 +9,10 @@ en el historial de Git.
 
 ## [No publicado]
 
+## [Publicado]
+
+## [1.1.2] — 2026-12-22
+
 Calidad de código e integración continua. No cambia el funcionamiento de la app.
 
 ### Agregado
@@ -23,8 +27,7 @@ Calidad de código e integración continua. No cambia el funcionamiento de la ap
 
 ### Cambiado
 
-- **La CI corre sobre PostgreSQL 18**, la misma versión que producción. El entorno
-  local sigue en la 16.
+- **La CI corre sobre PostgreSQL 18**, la misma versión que producción.
 - Acciones de GitHub actualizadas a la v7.
 - Pillow 13.0.0 y pytest 9.0.3.
 - Las herramientas de desarrollo del backend pasan a `requirements-dev.txt` y ya
@@ -36,8 +39,6 @@ Calidad de código e integración continua. No cambia el funcionamiento de la ap
 ### Corregido
 
 - `backend/.env.example` trae `DATABASE_URL`, que es obligatoria y faltaba.
-
-## [Publicado]
 
 ## [1.1.1] — 2026-12-18
 
@@ -334,6 +335,7 @@ MVP completo y desplegable.
 - Detalle de liquidación y botón de volver estilo iOS.
 - Tests automáticos de lógica de negocio y permisos de usuarios.
 
+[1.1.2]: https://github.com/mariano-casarino/KmSplit/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/mariano-casarino/KmSplit/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/mariano-casarino/KmSplit/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/mariano-casarino/KmSplit/compare/v1.0.0...v1.0.1
