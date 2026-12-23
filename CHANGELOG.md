@@ -9,6 +9,34 @@ en el historial de Git.
 
 ## [No publicado]
 
+Calidad de código e integración continua. No cambia el funcionamiento de la app.
+
+### Agregado
+
+- **Lint y formato automáticos**: Ruff en el backend y Prettier en el frontend.
+  La CI falla si algo no cumple. Los commits de reformateo están en
+  `.git-blame-ignore-revs`, para que `git blame` los saltee.
+- **Auditoría semanal de dependencias** con pip-audit y npm audit, que también se
+  puede lanzar a mano.
+- Tests de las fotos: orientación de los JPEG sacados con el celular y PNG con
+  transparencia.
+
+### Cambiado
+
+- **La CI corre sobre PostgreSQL 18**, la misma versión que producción. El entorno
+  local sigue en la 16.
+- Acciones de GitHub actualizadas a la v7.
+- Pillow 13.0.0 y pytest 9.0.3.
+- Las herramientas de desarrollo del backend pasan a `requirements-dev.txt` y ya
+  no se instalan en la imagen de producción.
+- Dependencias de desarrollo del frontend actualizadas.
+- README y guía de desarrollo al día, con los pasos para correr el proyecto
+  probados desde una copia limpia.
+
+### Corregido
+
+- `backend/.env.example` trae `DATABASE_URL`, que es obligatoria y faltaba.
+
 ## [Publicado]
 
 ## [1.1.1] — 2026-12-18
