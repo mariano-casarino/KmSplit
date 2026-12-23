@@ -8,10 +8,7 @@ import { App } from './app';
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        App,
-        RouterModule.forRoot([]),
-      ],
+      imports: [App, RouterModule.forRoot([])],
       providers: [provideHttpClient()],
     }).compileComponents();
   });

@@ -1,11 +1,6 @@
 <div class="screen">
   <div class="vehicle-header">
-    <button
-      class="icon-btn"
-      type="button"
-      (click)="changeGroup()"
-      aria-label="Cambiar de grupo"
-    >
+    <button class="icon-btn" type="button" (click)="changeGroup()" aria-label="Cambiar de grupo">
       <svg
         width="20"
         height="20"
@@ -24,7 +19,12 @@
       </svg>
     </button>
     <h1>{{ group()?.name ?? 'Vehículos' }}</h1>
-    <a class="icon-btn" routerLink="/perfil" [queryParams]="{ from: 'vehiculos' }" aria-label="Ver mi perfil">
+    <a
+      class="icon-btn"
+      routerLink="/perfil"
+      [queryParams]="{ from: 'vehiculos' }"
+      aria-label="Ver mi perfil"
+    >
       <svg
         width="20"
         height="20"
@@ -42,9 +42,7 @@
     </a>
   </div>
 
-  <p class="muted vehicle-subtitle">
-    Entrá al vehículo sobre el que vas a cargar tus viajes
-  </p>
+  <p class="muted vehicle-subtitle">Entrá al vehículo sobre el que vas a cargar tus viajes</p>
 
   @if (errorMessage()) {
     <p class="field-error">{{ errorMessage() }}</p>
@@ -56,7 +54,9 @@
     <div class="vehicle-content">
       @if (vehicles().length === 0) {
         <div class="empty-vehicles">
-          <p class="muted">Todavía no hay vehículos en este grupo. Agregá el primero para empezar.</p>
+          <p class="muted">
+            Todavía no hay vehículos en este grupo. Agregá el primero para empezar.
+          </p>
           <a class="btn btn-secondary" routerLink="/vehiculos/nuevo">+ Agregar vehículo</a>
         </div>
       } @else {
@@ -67,10 +67,7 @@
               [class.is-last]="vehicle.id === lastVehicleId"
               [routerLink]="['/vehiculo', vehicle.id]"
             >
-              <div
-                class="vehicle-avatar"
-                [class.has-photo]="!!vehicle.photo_url"
-              >
+              <div class="vehicle-avatar" [class.has-photo]="!!vehicle.photo_url">
                 @if (vehicle.photo_url) {
                   <img [src]="vehicle.photo_url" alt="Foto del vehículo" />
                 } @else {

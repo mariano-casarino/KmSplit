@@ -10,7 +10,12 @@
   } @else if (user(); as user) {
     <div class="profile-photo">
       <label class="profile-avatar" [class.has-avatar]="!!user.avatar_url">
-        <app-avatar [display]="displayAvatar()" [photoUrl]="user.avatar_url" [colorKey]="user.id" size="lg" />
+        <app-avatar
+          [display]="displayAvatar()"
+          [photoUrl]="user.avatar_url"
+          [colorKey]="user.id"
+          size="lg"
+        />
         <input
           #avatarInput
           type="file"
@@ -51,7 +56,13 @@
         <div class="profile-field">
           <label class="profile-label" for="profile-nickname">Apodo</label>
           <div class="profile-field-input">
-            <input class="field" id="profile-nickname" type="text" formControlName="name" placeholder="Apodo" />
+            <input
+              class="field"
+              id="profile-nickname"
+              type="text"
+              formControlName="name"
+              placeholder="Apodo"
+            />
             @if (profileForm.controls.name.invalid && profileForm.controls.name.touched) {
               <p class="field-error">El apodo no puede estar vacío.</p>
             }
@@ -61,19 +72,34 @@
         <div class="profile-field">
           <label class="profile-label" for="profile-first-name">Nombre</label>
           <div class="profile-field-input">
-            <input class="field" id="profile-first-name" type="text" formControlName="first_name" placeholder="Nombre" />
+            <input
+              class="field"
+              id="profile-first-name"
+              type="text"
+              formControlName="first_name"
+              placeholder="Nombre"
+            />
           </div>
         </div>
 
         <div class="profile-field">
           <label class="profile-label" for="profile-last-name">Apellido</label>
           <div class="profile-field-input">
-            <input class="field" id="profile-last-name" type="text" formControlName="last_name" placeholder="Apellido" />
+            <input
+              class="field"
+              id="profile-last-name"
+              type="text"
+              formControlName="last_name"
+              placeholder="Apellido"
+            />
           </div>
         </div>
 
         @if (profileFeedback(); as feedback) {
-          <p [class.banner-success]="feedback.type === 'success'" [class.banner-error]="feedback.type === 'error'">
+          <p
+            [class.banner-success]="feedback.type === 'success'"
+            [class.banner-error]="feedback.type === 'error'"
+          >
             {{ feedback.text }}
           </p>
         }
@@ -99,13 +125,29 @@
             <button
               class="password-toggle"
               type="button"
-              [attr.aria-label]="showCurrentPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-label]="
+                showCurrentPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'
+              "
               (click)="showCurrentPassword.set(!showCurrentPassword())"
             >
-              <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                class="eye-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 @if (showCurrentPassword()) {
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path
+                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"
+                  />
+                  <path
+                    d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"
+                  />
                   <line x1="1" y1="1" x2="23" y2="23" />
                 } @else {
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -114,7 +156,10 @@
               </svg>
             </button>
           </div>
-          @if (passwordForm.controls.current_password.invalid && passwordForm.controls.current_password.touched) {
+          @if (
+            passwordForm.controls.current_password.invalid &&
+            passwordForm.controls.current_password.touched
+          ) {
             <p class="field-error">Ingresá tu contraseña actual.</p>
           }
         </div>
@@ -134,10 +179,24 @@
               [attr.aria-label]="showNewPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
               (click)="showNewPassword.set(!showNewPassword())"
             >
-              <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                class="eye-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 @if (showNewPassword()) {
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path
+                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"
+                  />
+                  <path
+                    d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"
+                  />
                   <line x1="1" y1="1" x2="23" y2="23" />
                 } @else {
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -146,7 +205,9 @@
               </svg>
             </button>
           </div>
-          @if (passwordForm.controls.new_password.invalid && passwordForm.controls.new_password.touched) {
+          @if (
+            passwordForm.controls.new_password.invalid && passwordForm.controls.new_password.touched
+          ) {
             <p class="field-error">Mínimo 8 caracteres.</p>
           }
         </div>
@@ -163,13 +224,29 @@
             <button
               class="password-toggle"
               type="button"
-              [attr.aria-label]="showConfirmPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-label]="
+                showConfirmPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'
+              "
               (click)="showConfirmPassword.set(!showConfirmPassword())"
             >
-              <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                class="eye-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 @if (showConfirmPassword()) {
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path
+                    d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"
+                  />
+                  <path
+                    d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"
+                  />
                   <line x1="1" y1="1" x2="23" y2="23" />
                 } @else {
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -178,15 +255,24 @@
               </svg>
             </button>
           </div>
-          @if (passwordForm.errors?.['passwordMismatch'] && passwordForm.controls.confirm_password.touched) {
+          @if (
+            passwordForm.errors?.['passwordMismatch'] &&
+            passwordForm.controls.confirm_password.touched
+          ) {
             <p class="field-error">Las contraseñas no coinciden.</p>
-          } @else if (passwordForm.controls.confirm_password.invalid && passwordForm.controls.confirm_password.touched) {
+          } @else if (
+            passwordForm.controls.confirm_password.invalid &&
+            passwordForm.controls.confirm_password.touched
+          ) {
             <p class="field-error">Confirmá la contraseña nueva.</p>
           }
         </div>
 
         @if (passwordFeedback(); as feedback) {
-          <p [class.banner-success]="feedback.type === 'success'" [class.banner-error]="feedback.type === 'error'">
+          <p
+            [class.banner-success]="feedback.type === 'success'"
+            [class.banner-error]="feedback.type === 'error'"
+          >
             {{ feedback.text }}
           </p>
         }
@@ -209,12 +295,13 @@
           </button>
         } @else if (install.isIos()) {
           <p class="install-hint">
-            En iPhone/iPad: tocá <strong>Compartir</strong> (⬆️) en Safari, <strong>Ver más</strong> (⌄) y elegí
-            <strong>Agregar a inicio</strong>.
+            En iPhone/iPad: tocá <strong>Compartir</strong> (⬆️) en Safari,
+            <strong>Ver más</strong> (⌄) y elegí <strong>Agregar a inicio</strong>.
           </p>
         } @else {
           <p class="install-hint">
-            En Chrome o Edge: abrí el menú (⋮), tocá <strong>Enviar, guardar y compartir</strong> y elegí <strong>Instalar app</strong>
+            En Chrome o Edge: abrí el menú (⋮), tocá <strong>Enviar, guardar y compartir</strong> y
+            elegí <strong>Instalar app</strong>
             (o “Instalar KmSplit”).
           </p>
         }

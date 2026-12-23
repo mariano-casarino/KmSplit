@@ -4,7 +4,12 @@
     <h1>Resumen</h1>
     <span class="header-actions">
       <app-notifications-bell />
-      <a class="icon-btn" routerLink="/perfil" [queryParams]="{ back: profileBack }" aria-label="Ver mi perfil">
+      <a
+        class="icon-btn"
+        routerLink="/perfil"
+        [queryParams]="{ back: profileBack }"
+        aria-label="Ver mi perfil"
+      >
         <svg
           width="20"
           height="20"
@@ -166,7 +171,11 @@
         <div class="bars">
           @for (item of usageByMember(); track item.userId) {
             <div class="bar-col">
-              <div class="bar" [style.height.px]="barHeight(item.percentage)" [style.background]="item.color"></div>
+              <div
+                class="bar"
+                [style.height.px]="barHeight(item.percentage)"
+                [style.background]="item.color"
+              ></div>
               <span class="bar-label">{{ item.name }}</span>
             </div>
           }
@@ -201,7 +210,7 @@
               <li class="estimate-row">
                 <span class="estimate-name">{{ memberName(item.userId) }}</span>
                 <span class="estimate-km">
-                  {{ (item.km + item.sharedKm) | argNumber }} km
+                  {{ item.km + item.sharedKm | argNumber }} km
                   @if (item.sharedKm > 0) {
                     <span>({{ item.sharedKm | argNumber }} en común)</span>
                   }
@@ -216,12 +225,15 @@
           </div>
           <p class="estimate-note">
             @if (estimate.kmPerLiter !== null && estimate.pricePerLiter !== null) {
-              Estimación con el consumo promedio del vehículo
-              ({{ estimate.kmPerLiter | argNumber: 'decimal' }} km/l) y el precio de la última
-              carga (${{ estimate.pricePerLiter | argNumber: 'money' }}/l).
+              Estimación con el consumo promedio del vehículo ({{
+                estimate.kmPerLiter | argNumber: 'decimal'
+              }}
+              km/l) y el precio de la última carga (${{
+                estimate.pricePerLiter | argNumber: 'money'
+              }}/l).
             } @else {
-              Estimación con el gasto promedio por km del vehículo. Cargá los litros en las
-              cargas para afinar el cálculo.
+              Estimación con el gasto promedio por km del vehículo. Cargá los litros en las cargas
+              para afinar el cálculo.
             }
           </p>
         </div>

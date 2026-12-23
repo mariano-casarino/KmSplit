@@ -1,11 +1,12 @@
 """Mails de la app: bienvenida al registrarse y formato del código de reset."""
 
+from unittest import mock
+
 import pytest
 from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APIClient
-from unittest import mock
 
 import accounts.views as accounts_views
 from accounts.models import PasswordReset, User
@@ -20,6 +21,7 @@ def clear_cache():
     cache.clear()
     yield
     cache.clear()
+
 
 BASE_CLAIMS = {
     "iss": "https://accounts.google.com",
@@ -49,9 +51,7 @@ def mock_google_token():
 
 
 def _google_login(client):
-    return client.post(
-        "/api/auth/google/", {"credential": "un-id-token"}, format="json"
-    )
+    return client.post("/api/auth/google/", {"credential": "un-id-token"}, format="json")
 
 
 def _register(client, email="nueva@test.com", first_name="Ana"):

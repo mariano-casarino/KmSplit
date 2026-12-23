@@ -33,6 +33,9 @@ services:
   backend:
     build:
       context: ./backend
+      args:
+        # suma pytest y ruff; la imagen de producción se construye sin esto
+        REQUIREMENTS_FILE: requirements-dev.txt
     container_name: kmsplit_backend
     restart: unless-stopped
     command: python manage.py runserver 0.0.0.0:8000

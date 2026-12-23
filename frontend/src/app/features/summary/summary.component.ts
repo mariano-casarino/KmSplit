@@ -183,14 +183,10 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
         this.trips.set(trips);
         this.fuelLoads.set(fuel_loads);
         this.settlements.set(settlements);
-        this.fuelLoadToSettlement.set(
-          new Map(settlements.map((s) => [s.fuel_load, s.id])),
-        );
+        this.fuelLoadToSettlement.set(new Map(settlements.map((s) => [s.fuel_load, s.id])));
 
         if (user) this.currentUserId.set(user.id);
-        const membership = user
-          ? group.members.find((m) => m.user === user.id)
-          : undefined;
+        const membership = user ? group.members.find((m) => m.user === user.id) : undefined;
         this.currentUserRole.set(membership?.role ?? null);
         this.loading.set(false);
         this.resolveHighlight();
@@ -414,10 +410,9 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    this.router.navigate(
-      recordViewSegments(this.vehicleId, recordViewToOpen('resumen', false)),
-      { queryParams: { highlight: this.highlight } },
-    );
+    this.router.navigate(recordViewSegments(this.vehicleId, recordViewToOpen('resumen', false)), {
+      queryParams: { highlight: this.highlight },
+    });
   }
 
   private scrollToRecord(key: string): void {
@@ -499,13 +494,8 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
     // redondeadas de la caja (queda siempre adentro del borde).
     const pad = 2;
     const track = clientHeight - pad * 2;
-    const height = Math.min(
-      track,
-      Math.max(24, Math.round((clientHeight / scrollHeight) * track)),
-    );
-    const top =
-      pad +
-      (maxScroll > 0 ? Math.round((scrollTop / maxScroll) * (track - height)) : 0);
+    const height = Math.min(track, Math.max(24, Math.round((clientHeight / scrollHeight) * track)));
+    const top = pad + (maxScroll > 0 ? Math.round((scrollTop / maxScroll) * (track - height)) : 0);
 
     // +1: el top del wrap es el borde de 1px; el área útil empieza después
     this.thumbTop.set(top + 1);

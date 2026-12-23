@@ -21,7 +21,7 @@
   --green: #3fae62;
   --amber: #e0a344;
   --red: #e5484d;
-  --red-pink:#e0637a;
+  --red-pink: #e0637a;
   --purple: #9b6fd6;
 
   --radius: 14px;
@@ -29,8 +29,8 @@
 
   /* Tipografía: stack nativo (San Francisco en iOS, Segoe UI en Windows,
      Roboto en Android) y escala base reutilizable. */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --fs-xs: 12px;
   --fs-sm: 13.5px;
   --fs-base: 15px;
@@ -46,7 +46,8 @@
   padding: 0;
 }
 
-html,body {
+html,
+body {
   height: 100%;
 }
 
@@ -133,7 +134,9 @@ input[type='date'] {
   color: var(--gray-900);
   font-size: 16px;
   outline: none;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 
   &:focus {
     border-color: var(--blue-500);
@@ -176,7 +179,9 @@ input[type='date'] {
   justify-content: center;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  transition: color 0.15s ease, background 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
     color: var(--gray-700);
@@ -202,7 +207,9 @@ input[type='date'] {
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
-  transition: background 0.15s ease, opacity 0.15s ease;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease;
 
   &:hover:not(:disabled) {
     background: var(--blue-400);
@@ -408,7 +415,9 @@ input[type='date'] {
   color: var(--gray-900);
   font-size: 16px;
   outline: none;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 
   &:focus {
     border-color: var(--blue-500);

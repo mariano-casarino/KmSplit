@@ -112,9 +112,7 @@ export class NotificationService implements OnDestroy {
       this.unreadCountSubject.next(Math.max(0, this.unreadCount - 1));
     }
     if (inPanel) {
-      this.itemsSubject.next(
-        current.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
-      );
+      this.itemsSubject.next(current.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
     }
     this.http.post(`${this.baseUrl}${id}/read/`, {}).subscribe();
   }

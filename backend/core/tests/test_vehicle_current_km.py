@@ -1,9 +1,10 @@
-"""M-06: el km actual del vehículo es el inicio del próximo período.
+"""El km actual del vehículo es el inicio del próximo período.
 
 Una vez que hay liquidaciones, cambiarlo a mano cobra dos veces los mismos km
 (si baja) o deja km sin repartir (si sube). Por eso solo se puede editar antes
 de la primera carga; después se actualiza solo con cada carga.
 """
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -25,19 +26,31 @@ def auth_client(user):
 
 
 def add_trip(client, vehicle, start_km, end_km):
-    response = client.post("/api/trips/", {
-        "vehicle": vehicle.id, "trip_date": "2026-07-05",
-        "start_km": start_km, "end_km": end_km,
-    }, format="json")
+    response = client.post(
+        "/api/trips/",
+        {
+            "vehicle": vehicle.id,
+            "trip_date": "2026-07-05",
+            "start_km": start_km,
+            "end_km": end_km,
+        },
+        format="json",
+    )
     assert response.status_code == 201, response.data
     return response
 
 
 def add_fuel_load(client, vehicle, odometer_km, amount="3000.00"):
-    response = client.post("/api/fuel-loads/", {
-        "vehicle": vehicle.id, "load_date": "2026-07-10",
-        "odometer_km": odometer_km, "amount": amount,
-    }, format="json")
+    response = client.post(
+        "/api/fuel-loads/",
+        {
+            "vehicle": vehicle.id,
+            "load_date": "2026-07-10",
+            "odometer_km": odometer_km,
+            "amount": amount,
+        },
+        format="json",
+    )
     assert response.status_code == 201, response.data
     return response
 
@@ -66,7 +79,7 @@ class TestCurrentKmWithSettlements:
         assert vehicle.current_km == 1100
 
     def test_next_period_does_not_charge_the_same_km_twice(self, family, vehicle):
-        """El caso reproducido en la auditoría: 1000→1100 liquidado, se intenta
+        """Con 1000→1100 ya liquidado, se intenta
         volver el km a 1000 y la próxima carga es en 1200."""
         owner = auth_client(family["owner"])
         add_trip(owner, vehicle, 1000, 1100)
@@ -78,8 +91,13 @@ class TestCurrentKmWithSettlements:
         first = Settlement.objects.get(period_end_km=1100)
         second = Settlement.objects.get(period_end_km=1200)
         assert (second.period_start_km, second.period_end_km) == (1100, 1200)
-        assert SettlementDetail.objects.get(settlement=first, user=family["owner"]).registered_km == 100
-        assert SettlementDetail.objects.get(settlement=second, user=family["owner"]).registered_km == 0
+        assert (
+            SettlementDetail.objects.get(settlement=first, user=family["owner"]).registered_km
+            == 100
+        )
+        assert (
+            SettlementDetail.objects.get(settlement=second, user=family["owner"]).registered_km == 0
+        )
         assert_parts_sum_total(first)
         assert_parts_sum_total(second)
 
@@ -90,7 +108,9 @@ class TestCurrentKmWithSettlements:
         add_fuel_load(owner, vehicle, 1100)
 
         response = owner.patch(
-            f"/api/vehicles/{vehicle.id}/", {"name": "Fiesta nuevo", "current_km": 1100}, format="json",
+            f"/api/vehicles/{vehicle.id}/",
+            {"name": "Fiesta nuevo", "current_km": 1100},
+            format="json",
         )
 
         assert response.status_code == 200
@@ -112,7 +132,9 @@ class TestCurrentKmWithSettlements:
         owner = auth_client(family["owner"])
         response = add_fuel_load(owner, vehicle, 1100)
 
-        fix = owner.patch(f"/api/fuel-loads/{response.data['id']}/", {"odometer_km": 1090}, format="json")
+        fix = owner.patch(
+            f"/api/fuel-loads/{response.data['id']}/", {"odometer_km": 1090}, format="json"
+        )
 
         assert fix.status_code == 200, fix.data
         vehicle.refresh_from_db()

@@ -11,13 +11,7 @@
       (click)="loginWithGoogle()"
       [disabled]="googleLoading() || loading() || lockoutSeconds() !== null"
     >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 48 48"
-        fill="none"
-        aria-hidden="true"
-      >
+      <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
         <path
           fill="#4285F4"
           d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.68v5.55h7.11c4.16-3.83 6.56-9.47 6.56-16.24z"
@@ -90,7 +84,9 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+              <path
+                d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"
+              />
               <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
               <line x1="1" y1="1" x2="23" y2="23" />
             </svg>
@@ -119,18 +115,10 @@
 
     <div class="login-options">
       <label class="remember-label">
-        <input
-          type="checkbox"
-          formControlName="rememberMe"
-          class="remember-checkbox"
-        />
-        <span class="remember-text">
-          Mantener sesión iniciada
-        </span>
+        <input type="checkbox" formControlName="rememberMe" class="remember-checkbox" />
+        <span class="remember-text"> Mantener sesión iniciada </span>
       </label>
-      
     </div>
-    
 
     @if (errorMessage()) {
       <p class="field-error login-error">{{ errorMessage() }}</p>
@@ -153,7 +141,10 @@
     </button>
     <div class="login-links">
       <a class="link" routerLink="/recuperar-contrasena">¿Olvidaste tu contraseña?</a>
-      <a class="link registro" routerLink="/registro">¿No tenés cuenta? <br> <strong>Crear cuenta</strong></a>
+      <a class="link registro" routerLink="/registro"
+        >¿No tenés cuenta? <br />
+        <strong>Crear cuenta</strong></a
+      >
     </div>
   </form>
 </div>

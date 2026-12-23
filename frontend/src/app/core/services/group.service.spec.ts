@@ -51,7 +51,7 @@ describe('GroupService (cache en memoria)', () => {
     expect(http.match(`${listUrl}7/`)).toEqual([]);
   });
 
-  it('regenerateInviteCode() pide un código nuevo y limpia los caches (W-04)', () => {
+  it('regenerateInviteCode() pide un código nuevo y limpia los caches', () => {
     service.get(7).subscribe();
     http.expectOne(`${listUrl}7/`).flush(group);
 

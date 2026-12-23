@@ -52,7 +52,13 @@ describe('FuelLoadService', () => {
 
   it('create() hace POST con el payload', () => {
     service
-      .create({ vehicle: 1, load_date: '2026-09-01', odometer_km: 12000, amount: 45000, liters: 30 })
+      .create({
+        vehicle: 1,
+        load_date: '2026-09-01',
+        odometer_km: 12000,
+        amount: 45000,
+        liters: 30,
+      })
       .subscribe((load) => expect(load).toEqual(fuel));
     const req = http.expectOne(`${url}/`);
     expect(req.request.method).toBe('POST');

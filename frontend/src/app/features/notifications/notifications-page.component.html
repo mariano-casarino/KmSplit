@@ -35,7 +35,12 @@
     </ul>
 
     @if (hasMore()) {
-      <button class="btn btn-secondary load-more" type="button" [disabled]="loadingMore()" (click)="loadMore()">
+      <button
+        class="btn btn-secondary load-more"
+        type="button"
+        [disabled]="loadingMore()"
+        (click)="loadMore()"
+      >
         {{ loadingMore() ? 'Cargando...' : 'Cargar más' }}
       </button>
     }

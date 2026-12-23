@@ -22,7 +22,9 @@ class TestLoginLockout:
         client = APIClient()
 
         for _ in range(5):
-            client.post("/api/auth/login/", {"email": test_user.email, "password": "wrong-password"})
+            client.post(
+                "/api/auth/login/", {"email": test_user.email, "password": "wrong-password"}
+            )
 
         response = client.post(
             "/api/auth/login/", {"email": test_user.email, "password": "wrong-password"}
@@ -35,7 +37,9 @@ class TestLoginLockout:
         client = APIClient()
 
         for _ in range(3):
-            client.post("/api/auth/login/", {"email": test_user.email, "password": "wrong-password"})
+            client.post(
+                "/api/auth/login/", {"email": test_user.email, "password": "wrong-password"}
+            )
 
         response = client.post(
             "/api/auth/login/", {"email": test_user.email, "password": "testpass123"}
@@ -137,6 +141,7 @@ class TestPasswordValidation:
             format="json",
         )
         assert response.status_code == 400
+
 
 class TestCookieBasedRefresh:
     def test_login_sets_httponly_refresh_cookie_and_also_returns_it_in_body(self, test_user):

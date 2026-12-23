@@ -1,4 +1,4 @@
-"""M-02: GET /api/auth/users/{id}/ solo muestra usuarios con los que se comparte
+"""GET /api/auth/users/{id}/ solo muestra usuarios con los que se comparte
 grupo. El frontend lo usa para el perfil de un integrante (configuración) y
 para el nombre del autor al editar un viaje ajeno, que puede ser un ex
 integrante: por eso alcanza con cualquier membresía (activa o no) del otro en
@@ -54,9 +54,9 @@ class TestSinGrupoEnComun:
         assert response.status_code == 404
 
     def test_ex_integrante_no_ve_a_su_ex_grupo(self, family):
-        GroupMembership.objects.filter(
-            group=family["group"], user=family["member"]
-        ).update(is_active=False)
+        GroupMembership.objects.filter(group=family["group"], user=family["member"]).update(
+            is_active=False
+        )
 
         response = auth_client(family["member"]).get(user_url(family["owner"].id))
 
@@ -73,9 +73,9 @@ class TestConGrupoEnComun:
 
     def test_integrante_activo_ve_a_un_ex_integrante(self, family):
         """El autor de un viaje viejo puede haberse ido del grupo."""
-        GroupMembership.objects.filter(
-            group=family["group"], user=family["member"]
-        ).update(is_active=False)
+        GroupMembership.objects.filter(group=family["group"], user=family["member"]).update(
+            is_active=False
+        )
 
         response = auth_client(family["owner"]).get(user_url(family["member"].id))
 

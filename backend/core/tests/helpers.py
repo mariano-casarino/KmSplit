@@ -8,7 +8,7 @@ from core.models import SettlementDetail
 
 class CommittingAPIClient(APIClient):
     """Como en producción, cada request termina con su commit y corre lo que
-    quedó para después (cache, avisos, Sheets: M-07). En los tests todo pasa
+    quedó para después (cache, avisos, Sheets). En los tests todo pasa
     dentro de una transacción que nunca hace commit, así que se ejecuta a mano.
     Si la request falla y se deshace, eso no corre, igual que en producción."""
 

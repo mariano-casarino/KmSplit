@@ -23,7 +23,11 @@ urlpatterns = [
     path("me/", MeView.as_view(), name="me"),
     path("change-password/", ChangePasswordView.as_view(), name="change_password"),
     path("users/<int:pk>/", UserDetailView.as_view(), name="user_detail"),
-    path("password-reset/request/", PasswordResetRequestView.as_view(), name="password_reset_request"),
+    path(
+        "password-reset/request/", PasswordResetRequestView.as_view(), name="password_reset_request"
+    ),
     path("password-reset/verify/", PasswordResetVerifyView.as_view(), name="password_reset_verify"),
-    path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password_reset_confirm"),
+    path(
+        "password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password_reset_confirm"
+    ),
 ]

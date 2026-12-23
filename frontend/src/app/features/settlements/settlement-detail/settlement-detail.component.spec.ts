@@ -120,7 +120,14 @@ describe('SettlementDetailComponent (quien ya no está en el grupo)', () => {
     http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano' });
     http.expectOne((r) => r.url.endsWith('/vehicles/3/dashboard/')).flush(DASHBOARD);
     for (const req of http.match((r) => r.url.endsWith('/fuel-loads/5/'))) {
-      req.flush({ id: 5, vehicle: 3, loaded_by: 1, odometer_km: 1100, amount: '10000.00', liters: null });
+      req.flush({
+        id: 5,
+        vehicle: 3,
+        loaded_by: 1,
+        odometer_km: 1100,
+        amount: '10000.00',
+        liters: null,
+      });
     }
     fixture.detectChanges();
 
@@ -166,7 +173,10 @@ describe('SettlementDetailComponent (nota de partes iguales)', () => {
         {
           ...settlement,
           equal_split: equalSplit,
-          details: settlement.details.map((d) => ({ ...d, registered_km: registeredKm[d.user] ?? 0 })),
+          details: settlement.details.map((d) => ({
+            ...d,
+            registered_km: registeredKm[d.user] ?? 0,
+          })),
         },
       ],
     };
@@ -177,7 +187,14 @@ describe('SettlementDetailComponent (nota de partes iguales)', () => {
     fixture.detectChanges();
     for (const req of http.match(() => true)) {
       if (req.request.url.endsWith('/fuel-loads/5/')) {
-        req.flush({ id: 5, vehicle: 3, loaded_by: 1, odometer_km: 1100, amount: '10000.00', liters: null });
+        req.flush({
+          id: 5,
+          vehicle: 3,
+          loaded_by: 1,
+          odometer_km: 1100,
+          amount: '10000.00',
+          liters: null,
+        });
       } else {
         req.flush(req.request.url.includes('unread_count') ? { count: 0 } : []);
       }
@@ -251,7 +268,14 @@ describe('SettlementDetailComponent (pagos con otro monto)', () => {
     http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano' });
     http.expectOne((r) => r.url.endsWith('/vehicles/3/dashboard/')).flush(dashboard);
     for (const req of http.match((r) => r.url.endsWith('/fuel-loads/5/'))) {
-      req.flush({ id: 5, vehicle: 3, loaded_by: 1, odometer_km: 1100, amount: '10000.00', liters: null });
+      req.flush({
+        id: 5,
+        vehicle: 3,
+        loaded_by: 1,
+        odometer_km: 1100,
+        amount: '10000.00',
+        liters: null,
+      });
     }
     fixture.detectChanges();
 

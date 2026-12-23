@@ -22,9 +22,7 @@ const NONCE_KEY = 'kmsplit_google_nonce';
     <div class="screen">
       <h1 class="google-return-title">KmSplit</h1>
       <p class="muted">Procesando el inicio de sesión con Google...</p>
-      <p class="muted google-return-hint">
-        Si esta ventana no se cierra sola, podés cerrarla.
-      </p>
+      <p class="muted google-return-hint">Si esta ventana no se cierra sola, podés cerrarla.</p>
     </div>
   `,
   styles: [
@@ -49,8 +47,7 @@ export class GoogleAuthReturnComponent {
     // El nonce se consume en esta vuelta.
     localStorage.removeItem(NONCE_KEY);
 
-    const nonceOk =
-      expectedNonce !== null && this.decodePayloadNonce(credential) === expectedNonce;
+    const nonceOk = expectedNonce !== null && this.decodePayloadNonce(credential) === expectedNonce;
 
     if (credential && nonceOk) {
       localStorage.setItem(RESULT_KEY, JSON.stringify({ credential }));
@@ -75,9 +72,9 @@ export class GoogleAuthReturnComponent {
       const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
       const payload = JSON.parse(
         decodeURIComponent(
-          Array.from(atob(padded), (c) =>
-            '%' + c.charCodeAt(0).toString(16).padStart(2, '0'),
-          ).join(''),
+          Array.from(atob(padded), (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(
+            '',
+          ),
         ),
       );
       return typeof payload.nonce === 'string' ? payload.nonce : null;

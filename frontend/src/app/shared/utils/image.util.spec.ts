@@ -44,15 +44,13 @@ function stubBrowser(opts: {
     drawImage: vi.fn(),
   } as unknown as CanvasRenderingContext2D);
 
-  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(
-    function (
-      this: HTMLCanvasElement,
-      _type?: string,
-      quality?: number,
-    ): string {
-      return dataUri(opts.weight(this.width, this.height, quality ?? 1));
-    },
-  );
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (
+    this: HTMLCanvasElement,
+    _type?: string,
+    quality?: number,
+  ): string {
+    return dataUri(opts.weight(this.width, this.height, quality ?? 1));
+  });
 }
 
 /** Presets declarados en core/validators.py (MAX_IMAGE_DATA_URI_BYTES). */
@@ -71,12 +69,8 @@ describe('IMAGE_PRESETS', () => {
   });
 
   it('no deja que un avatar pese más que una foto de vehículo', () => {
-    expect(IMAGE_PRESETS.avatar.maxBytes).toBeLessThan(
-      IMAGE_PRESETS.grupo.maxBytes,
-    );
-    expect(IMAGE_PRESETS.grupo.maxBytes).toBeLessThan(
-      IMAGE_PRESETS.vehiculo.maxBytes,
-    );
+    expect(IMAGE_PRESETS.avatar.maxBytes).toBeLessThan(IMAGE_PRESETS.grupo.maxBytes);
+    expect(IMAGE_PRESETS.grupo.maxBytes).toBeLessThan(IMAGE_PRESETS.vehiculo.maxBytes);
   });
 });
 
@@ -105,9 +99,7 @@ describe('fileToCompressedDataUri', () => {
 
     // avatar: maxSize 320 -> 320x160 (proporción 2:1 conservada)
     const ctx = vi.mocked(HTMLCanvasElement.prototype.getContext);
-    const drawImage = ctx.mock.results[0].value.drawImage as ReturnType<
-      typeof vi.fn
-    >;
+    const drawImage = ctx.mock.results[0].value.drawImage as ReturnType<typeof vi.fn>;
     // drawImage(img, dx, dy, dWidth, dHeight)
     const [, , , drawnW, drawnH] = drawImage.mock.calls[0];
     expect(drawnW).toBe(IMAGE_PRESETS.avatar.maxSize);
@@ -154,8 +146,8 @@ describe('fileToCompressedDataUri', () => {
       },
     );
 
-    await expect(
-      fileToCompressedDataUri(new File([], 'rota.jpg'), 'avatar'),
-    ).rejects.toThrow('No pudimos leer la imagen');
+    await expect(fileToCompressedDataUri(new File([], 'rota.jpg'), 'avatar')).rejects.toThrow(
+      'No pudimos leer la imagen',
+    );
   });
 });

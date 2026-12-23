@@ -1,0 +1,5 @@
+# Prettier 3 ya lee .gitignore; esto lo deja explícito y suma el lockfile.
+dist
+.angular
+node_modules
+package-lock.json

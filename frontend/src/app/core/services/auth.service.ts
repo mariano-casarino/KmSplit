@@ -61,9 +61,7 @@ export class AuthService {
     const token = this.accessToken;
     if (!token) return false;
     try {
-      const payload = JSON.parse(
-        atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
-      );
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       const expiresInMs = (payload.exp as number) * 1000 - Date.now();
       return expiresInMs > 30 * 60 * 1000;
     } catch {
@@ -76,15 +74,13 @@ export class AuthService {
   }
 
   login(payload: LoginRequest): Observable<AccessTokenResponse> {
-    return this.http
-      .post<AccessTokenResponse>(`${this.baseUrl}/login/`, payload)
-      .pipe(
-        tap(({ access, refresh }) => {
-          localStorage.setItem(ACCESS_TOKEN_KEY, access);
-          if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
-          this.clearSessionCaches();
-        }),
-      );
+    return this.http.post<AccessTokenResponse>(`${this.baseUrl}/login/`, payload).pipe(
+      tap(({ access, refresh }) => {
+        localStorage.setItem(ACCESS_TOKEN_KEY, access);
+        if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+        this.clearSessionCaches();
+      }),
+    );
   }
 
   register(payload: RegisterRequest): Observable<User> {
@@ -98,15 +94,13 @@ export class AuthService {
    * Devuelve el mismo par access+refresh que el login normal.
    */
   googleLogin(payload: GoogleLoginRequest): Observable<AccessTokenResponse> {
-    return this.http
-      .post<AccessTokenResponse>(`${this.baseUrl}/google/`, payload)
-      .pipe(
-        tap(({ access, refresh }) => {
-          localStorage.setItem(ACCESS_TOKEN_KEY, access);
-          if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
-          this.clearSessionCaches();
-        }),
-      );
+    return this.http.post<AccessTokenResponse>(`${this.baseUrl}/google/`, payload).pipe(
+      tap(({ access, refresh }) => {
+        localStorage.setItem(ACCESS_TOKEN_KEY, access);
+        if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+        this.clearSessionCaches();
+      }),
+    );
   }
 
   /**
@@ -137,9 +131,9 @@ export class AuthService {
     if (cached) {
       return of(cached);
     }
-    return this.http.get<User>(`${this.baseUrl}/users/${id}/`).pipe(
-      tap((user) => this.userCache.set(id, user)),
-    );
+    return this.http
+      .get<User>(`${this.baseUrl}/users/${id}/`)
+      .pipe(tap((user) => this.userCache.set(id, user)));
   }
 
   /** Renueva la sesión.  Intenta: cookie httpOnly (primario) → body

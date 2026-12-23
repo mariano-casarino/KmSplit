@@ -29,7 +29,7 @@ def test_dashboard_invalidate_on_trip_create(family, vehicle):
     assert cache.get(key) is not None
 
     client.post(
-        f"/api/trips/",
+        "/api/trips/",
         {
             "vehicle": vehicle.id,
             "trip_date": "2026-09-01",
@@ -100,9 +100,7 @@ def test_dashboard_reflects_vehicle_edits(family, vehicle):
     warm = client.get(f"/api/vehicles/{vehicle.id}/dashboard/")
     assert warm.data["vehicle"]["name"] == vehicle.name
 
-    patched = client.patch(
-        f"/api/vehicles/{vehicle.id}/", {"name": "Nombre nuevo"}, format="json"
-    )
+    patched = client.patch(f"/api/vehicles/{vehicle.id}/", {"name": "Nombre nuevo"}, format="json")
     assert patched.status_code == 200, patched.data
 
     after = client.get(f"/api/vehicles/{vehicle.id}/dashboard/")

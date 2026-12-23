@@ -6,7 +6,9 @@ function isTransient(error: unknown): boolean {
   if (error instanceof HttpErrorResponse) {
     // status 0 = error de red / conexión (típico al reanudar la PWA en iOS)
     // 502/503/504 = el backend aún no terminó de responder (cold start)
-    return error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504;
+    return (
+      error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504
+    );
   }
   return true;
 }

@@ -26,7 +26,10 @@ const user: User = {
 
 /** Arma un token JWT falso con el exp dado (segundos desde epoch). */
 function jwt(expSec: number): string {
-  const payload = btoa(JSON.stringify({ exp: expSec })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const payload = btoa(JSON.stringify({ exp: expSec }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
   return `header.${payload}.signature`;
 }
 
@@ -68,9 +71,7 @@ describe('AuthService', () => {
   });
 
   it('googleLogin() hace POST /google/ con el credential y guarda los tokens', () => {
-    service
-      .googleLogin({ credential: 'id-token-de-google', remember: true })
-      .subscribe();
+    service.googleLogin({ credential: 'id-token-de-google', remember: true }).subscribe();
     const req = http.expectOne(`${authUrl}/google/`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
@@ -191,7 +192,12 @@ describe('AuthService', () => {
 
   it('confirmPasswordReset() hace POST /password-reset/confirm/', () => {
     service
-      .confirmPasswordReset({ email: 'ana@mail.com', code: '1234', new_password: 'x', confirm_password: 'x' })
+      .confirmPasswordReset({
+        email: 'ana@mail.com',
+        code: '1234',
+        new_password: 'x',
+        confirm_password: 'x',
+      })
       .subscribe();
     const req = http.expectOne(`${authUrl}/password-reset/confirm/`);
     expect(req.request.method).toBe('POST');
@@ -257,7 +263,9 @@ describe('AuthService: al cambiar de sesión no quedan datos de la cuenta anteri
     vehicles.list().subscribe();
     http.expectOne(`${environment.apiUrl}/vehicles/`).flush([]);
     vehicles.get(23).subscribe({ error: () => undefined });
-    http.expectOne(`${environment.apiUrl}/vehicles/23/`).flush({}, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne(`${environment.apiUrl}/vehicles/23/`)
+      .flush({}, { status: 404, statusText: 'Not Found' });
     vehicles.dashboard(23).subscribe({ error: () => undefined });
     http
       .expectOne(`${environment.apiUrl}/vehicles/23/dashboard/`)

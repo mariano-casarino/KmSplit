@@ -21,9 +21,7 @@ def auth_client(user):
 class TestGroupPhoto:
     def test_owner_can_upload_group_photo(self, family):
         client = auth_client(family["owner"])
-        response = client.patch(
-            f"/api/groups/{family['group'].id}/", {"avatar_url": DATA_URI}
-        )
+        response = client.patch(f"/api/groups/{family['group'].id}/", {"avatar_url": DATA_URI})
         assert response.status_code == 200
         assert response.data["avatar_url"] == DATA_URI
 

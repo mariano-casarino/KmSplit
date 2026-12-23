@@ -1,5 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -21,7 +28,13 @@ import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-d
   selector: 'app-settlement-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, BottomNavComponent, ArgNumberPipe, BackButtonComponent, ConfirmDialogComponent],
+  imports: [
+    CommonModule,
+    BottomNavComponent,
+    ArgNumberPipe,
+    BackButtonComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './settlement-detail.component.html',
   styleUrl: './settlement-detail.component.scss',
 })
@@ -148,40 +161,43 @@ export class SettlementDetailComponent implements OnInit {
         this.activeMembers.set(activeMemberIds(group));
         if (user) this.currentUserId.set(user.id);
 
-        this.fuelLoadService.get(settlement.fuel_load).pipe(catchError(() => of(null))).subscribe({
-          next: (fl) => {
-            this.fuelLoad.set(fl);
-            if (fl && user && fl.loaded_by === user.id) {
-              this.canMarkPaid.set(true);
-            }
-          },
-        });
+        this.fuelLoadService
+          .get(settlement.fuel_load)
+          .pipe(catchError(() => of(null)))
+          .subscribe({
+            next: (fl) => {
+              this.fuelLoad.set(fl);
+              if (fl && user && fl.loaded_by === user.id) {
+                this.canMarkPaid.set(true);
+              }
+            },
+          });
 
-        const membership = user
-          ? group.members.find((m) => m.user === user.id)
-          : undefined;
+        const membership = user ? group.members.find((m) => m.user === user.id) : undefined;
         // Editar/eliminar una liquidación solo aplica si es la última del
         // vehículo: si hay otra más reciente, el backend no la deja borrar.
         const isLastSettlement = !settlements.some((s) => s.id > settlement.id);
         this.canManage.set(
-          (membership?.role === 'owner' || membership?.role === 'admin') &&
-            isLastSettlement,
+          (membership?.role === 'owner' || membership?.role === 'admin') && isLastSettlement,
         );
         if (!user) {
           this.loading.set(false);
           return;
         }
         if (!this.fuelLoad() && settlement.fuel_load) {
-          this.fuelLoadService.get(settlement.fuel_load).pipe(catchError(() => of(null))).subscribe({
-            next: (fl) => {
-              this.fuelLoad.set(fl);
-              if (fl && fl.loaded_by === user.id) {
-                this.canMarkPaid.set(true);
-              }
-              this.loading.set(false);
-            },
-            error: () => this.loading.set(false),
-          });
+          this.fuelLoadService
+            .get(settlement.fuel_load)
+            .pipe(catchError(() => of(null)))
+            .subscribe({
+              next: (fl) => {
+                this.fuelLoad.set(fl);
+                if (fl && fl.loaded_by === user.id) {
+                  this.canMarkPaid.set(true);
+                }
+                this.loading.set(false);
+              },
+              error: () => this.loading.set(false),
+            });
           return;
         }
         this.loading.set(false);

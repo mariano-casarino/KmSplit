@@ -4,7 +4,12 @@
     <h1>{{ editingTripId() ? 'Editar viaje' : 'Registrar viaje' }}</h1>
     <span class="header-actions">
       <app-notifications-bell />
-      <a class="icon-btn" routerLink="/perfil" [queryParams]="{ back: profileBack }" aria-label="Ver mi perfil">
+      <a
+        class="icon-btn"
+        routerLink="/perfil"
+        [queryParams]="{ back: profileBack }"
+        aria-label="Ver mi perfil"
+      >
         <svg
           width="20"
           height="20"
@@ -28,19 +33,24 @@
   } @else {
     @if (editingTripId()) {
       @if (editingTripUserName()) {
-        <p class="registering-as">Editando el viaje de <strong>{{ editingTripUserName() }}</strong></p>
+        <p class="registering-as">
+          Editando el viaje de <strong>{{ editingTripUserName() }}</strong>
+        </p>
       } @else {
         <p class="registering-as">Editando un viaje tuyo</p>
       }
     } @else {
-      <p class="registering-as">Registrando como <strong>{{ userName() }}</strong></p>
+      <p class="registering-as">
+        Registrando como <strong>{{ userName() }}</strong>
+      </p>
     }
 
     @if (lastOwnTrip() && !editingTripId()) {
       <button class="last-trip-card" type="button" (click)="editLastTrip()">
         <span class="last-trip-text">
           Tu último registro: {{ lastOwnTrip()!.trip_date | date: 'dd/MM/yyyy' }} ·
-          {{ lastOwnTrip()!.start_km % 1000 | number: '3.0-0' }} → {{ lastOwnTrip()!.end_km % 1000 | number: '3.0-0' }} km
+          {{ lastOwnTrip()!.start_km % 1000 | number: '3.0-0' }} →
+          {{ lastOwnTrip()!.end_km % 1000 | number: '3.0-0' }} km
         </span>
         <span class="link">✏️ Editar</span>
       </button>
@@ -58,7 +68,14 @@
         <div class="trip-field">
           <label class="trip-label" for="start_km">Km inicial</label>
           <div class="trip-field-input">
-            <input id="start_km" class="field" type="number" inputmode="numeric" formControlName="start_km" placeholder="Km inicial" />
+            <input
+              id="start_km"
+              class="field"
+              type="number"
+              inputmode="numeric"
+              formControlName="start_km"
+              placeholder="Km inicial"
+            />
           </div>
         </div>
         <p class="field-hint">
@@ -93,7 +110,7 @@
 
       <div class="km-result">
         <p class="muted">Km recorridos</p>
-        <p class="km-result-value">{{ (kmTraveled ?? 0) | argNumber }} Km</p>
+        <p class="km-result-value">{{ kmTraveled ?? 0 | argNumber }} Km</p>
       </div>
 
       @if (errorMessage()) {
@@ -109,7 +126,7 @@
         @if (saveSuccess()) {
           Cambio guardado
         } @else {
-          {{ loading() ? 'Guardando...' : (editingTripId() ? 'Confirmar cambio' : 'Guardar viaje') }}
+          {{ loading() ? 'Guardando...' : editingTripId() ? 'Confirmar cambio' : 'Guardar viaje' }}
         }
       </button>
     </form>

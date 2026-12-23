@@ -149,7 +149,10 @@ describe('LoginComponent (el botón de Google no parpadea)', () => {
     await Promise.resolve();
     http
       .expectOne(`${authUrl}/google/`)
-      .flush({ detail: 'No pudimos iniciar sesión con Google.' }, { status: 400, statusText: 'Bad Request' });
+      .flush(
+        { detail: 'No pudimos iniciar sesión con Google.' },
+        { status: 400, statusText: 'Bad Request' },
+      );
     fixture.detectChanges();
 
     expect(vm.googleLoading()).toBe(false);

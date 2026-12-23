@@ -21,7 +21,6 @@ import binascii
 import io
 
 from django.core.management.base import BaseCommand
-
 from PIL import Image, ImageOps
 
 # mismo criterio que IMAGE_PRESETS del frontend
@@ -116,7 +115,9 @@ class Command(BaseCommand):
                 if nueva is None:
                     fallidas += 1
                     self.stderr.write(
-                        self.style.WARNING(f"  {etiqueta} id={obj.id}: no se pudo leer, se deja como está")
+                        self.style.WARNING(
+                            f"  {etiqueta} id={obj.id}: no se pudo leer, se deja como está"
+                        )
                     )
                     continue
 
@@ -147,5 +148,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  sin cambios: {saltadas}   ilegibles: {fallidas}")
         if dry_run and reducidas:
             self.stdout.write(
-                self.style.WARNING("Era un --dry-run: nada se guardó. Corré sin la flag para aplicar.")
+                self.style.WARNING(
+                    "Era un --dry-run: nada se guardó. Corré sin la flag para aplicar."
+                )
             )
