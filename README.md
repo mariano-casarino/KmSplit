@@ -12,6 +12,10 @@ cuando alguien carga nafta, la app calcula cuánto le toca pagar a cada uno.
 Es un proyecto full stack hecho de punta a punta: diseño, API en Django, frontend
 en Angular, tests, integración continua y deploy.
 
+https://github.com/user-attachments/assets/5271e5fb-b79d-434c-93d4-4cb5f362e247
+
+<sub>Voz generada con [ElevenLabs](https://elevenlabs.io).</sub>
+
 <!-- CAPTURAS: guardarlas en docs/capturas/ con estos nombres (celular en vertical,
      datos de prueba). Para mostrarlas, borrar estas dos líneas y "FIN CAPTURAS".
 
