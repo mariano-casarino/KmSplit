@@ -1,0 +1,56 @@
+# PRs automáticos de dependencias, contra develop. GitHub lee este archivo desde
+# la rama por defecto: los cambios de acá recién valen cuando llegan a main.
+#
+# Cada ecosistema junta sus versiones minor y patch en un solo PR por semana.
+# Las major se actualizan a mano.
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/Argentina/Cordoba
+    groups:
+      backend:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/Argentina/Cordoba
+    groups:
+      frontend:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # Con "/" Dependabot busca en .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/Argentina/Cordoba
+    groups:
+      acciones:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
