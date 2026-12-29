@@ -2,7 +2,7 @@
 # la rama por defecto: los cambios de acá recién valen cuando llegan a main.
 #
 # Cada ecosistema junta sus versiones minor y patch en un solo PR por semana.
-# Las major se actualizan a mano.
+# Las major de pip y npm se actualizan a mano.
 version: 2
 
 updates:
@@ -38,7 +38,8 @@ updates:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
 
-  # Con "/" Dependabot busca en .github/workflows.
+  # Con "/" Dependabot busca en .github/workflows. Acá las major no se ignoran:
+  # los workflows usan tags como @v7, así que una major es lo único que avisa.
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop
@@ -51,6 +52,3 @@ updates:
       acciones:
         patterns: ['*']
         update-types: [minor, patch]
-    ignore:
-      - dependency-name: '*'
-        update-types: ['version-update:semver-major']
