@@ -34,9 +34,9 @@ Hay 60 km que nadie registró, y se dividen entre los tres:
 | --- | ---: | ---: | ---: | ---: |
 | Lucía | 200 | 20 | 55 % | $33.000 |
 | Sofía | 100 | 20 | 30 % | $18.000 |
-| Ana | 40 | 20 | 15 % | $9.000 |
+| Mariano | 40 | 20 | 15 % | $9.000 |
 
-Si después Ana se acuerda de que esos 60 km eran suyos y carga el viaje, la
+Si después Mariano se acuerda de que esos 60 km eran suyos y carga el viaje, la
 liquidación se recalcula sola: $30.000, $15.000 y $15.000.
 
 ## Funcionalidades
