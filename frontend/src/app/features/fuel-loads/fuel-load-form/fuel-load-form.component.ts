@@ -8,6 +8,7 @@ import { FuelLoad } from '../../../core/models/fuel-load.model';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { formatShortDate, todayIso } from '../../../core/utils/dates';
 import { formatKm, formatMoney } from '../../../core/utils/format-args';
 import { pendingAmount } from '../../../core/utils/payments';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
@@ -82,7 +83,7 @@ export class FuelLoadFormComponent {
 
     if (next == null) {
       this.editLoading.set(false);
-      this.form.reset({ load_date: this.today(), odometer_km: null, amount: null, liters: null });
+      this.form.reset({ load_date: todayIso(), odometer_km: null, amount: null, liters: null });
       this.form.markAsPristine();
       return;
     }
@@ -171,14 +172,9 @@ export class FuelLoadFormComponent {
   }
 
   settlementLabel(s: Settlement): string {
-    const date = s.load_date ? this.formatDate(s.load_date) : '';
+    const date = s.load_date ? formatShortDate(s.load_date) : '';
     const who = s.loaded_by_name ?? '';
     return `${date} · ${who} · $${formatMoney(s.total_amount)} · ${formatKm(s.period_end_km)} km`;
-  }
-
-  private formatDate(iso: string): string {
-    const d = new Date(iso);
-    return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
   }
 
   goToSettlement(id: number): void {
@@ -188,7 +184,7 @@ export class FuelLoadFormComponent {
   }
 
   form = this.fb.nonNullable.group({
-    load_date: [this.today(), Validators.required],
+    load_date: [todayIso(), Validators.required],
     odometer_km: [null as number | null, [Validators.required, Validators.min(0)]],
     // mismos mínimos que el back: $0,01 y, si se cargan, 0,01 litros
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
@@ -240,7 +236,7 @@ export class FuelLoadFormComponent {
           return;
         }
         this.successMessage.set('Carga registrada ✅');
-        this.form.reset({ load_date: this.today(), odometer_km: null, amount: null, liters: null });
+        this.form.reset({ load_date: todayIso(), odometer_km: null, amount: null, liters: null });
         this.form.markAsPristine();
         this.loadSettlements();
         setTimeout(() => this.successMessage.set(null), 3000);
@@ -257,9 +253,5 @@ export class FuelLoadFormComponent {
         );
       },
     });
-  }
-
-  private today(): string {
-    return new Date().toISOString().slice(0, 10);
   }
 }

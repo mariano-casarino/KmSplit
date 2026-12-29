@@ -5,6 +5,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { restoreTime, useArgentinaTime } from '../../../testing/argentina-time';
 import { SummaryComponent } from './summary.component';
 
 function paramMap(params: Record<string, string>) {
@@ -258,5 +259,60 @@ describe('SummaryComponent (km sin registrar en los últimos 7 días)', () => {
     expect(text).toContain('Gasto estimado del período');
     expect(text).toContain('Desde la última carga en 95.961 km');
     expect(text).toContain('$280.028');
+  });
+});
+
+describe('SummaryComponent (últimos 7 días en Argentina, 22:30)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    // El viaje más viejo del escenario es del 2/12: hace justo 7 días.
+    // A esta hora en UTC ya es 10/12.
+    useArgentinaTime('2026-12-09T22:30');
+
+    await TestBed.configureTestingModule({
+      imports: [SummaryComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: paramMap({ id: '3' }), queryParamMap: paramMap({}) },
+            queryParamMap: of(paramMap({})),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => restoreTime());
+
+  function load(): SummaryComponent {
+    const fixture = TestBed.createComponent(SummaryComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Marian' });
+    http.expectOne((r) => r.url.includes('/dashboard/')).flush(DASHBOARD);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('el uso por integrante cuenta los viajes de hace 7 días', () => {
+    const usage = load().usageByMember();
+
+    // Sofía: 49 km (2/12) + 54 km (5/12)
+    expect(usage.find((m) => m.userId === 2)?.km).toBe(103);
+  });
+
+  it('los últimos registros incluyen los de hace 7 días', () => {
+    const ids = load()
+      .recentRecords()
+      .map((r) => r.id);
+
+    expect(ids).toContain('trip-1');
+    expect(ids).toContain('fuel-9');
   });
 });
