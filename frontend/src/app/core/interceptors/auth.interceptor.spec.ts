@@ -77,7 +77,7 @@ describe('authInterceptor: solo un 401 del refresh cierra la sesión', () => {
     backend.expectOne(`${api}/auth/logout/`).flush({});
 
     expect(localStorage.getItem(ACCESS)).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
   });
 
   it('si el pedido falla después de renovar, el error llega a la pantalla', () => {

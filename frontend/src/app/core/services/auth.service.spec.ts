@@ -165,6 +165,19 @@ describe('AuthService', () => {
     expect(service.getCurrentUser()).toBeNull();
   });
 
+  it('logout() limpia la sesión local sin esperar al backend', () => {
+    localStorage.setItem(ACCESS, 'at');
+    localStorage.setItem(REFRESH, 'rt');
+    service.logout().subscribe();
+
+    // el pedido salió con el refresh y todavía no tiene respuesta
+    const req = http.expectOne(`${authUrl}/logout/`);
+    expect(req.request.body).toEqual({ refresh: 'rt' });
+    expect(localStorage.getItem(ACCESS)).toBeNull();
+    expect(localStorage.getItem(REFRESH)).toBeNull();
+    req.flush({});
+  });
+
   it('logout() limpia la sesión local aunque el backend falle', () => {
     localStorage.setItem(ACCESS, 'at');
     localStorage.setItem(REFRESH, 'rt');

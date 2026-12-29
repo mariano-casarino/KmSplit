@@ -43,7 +43,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       catchError((error: unknown) => {
         if (isSessionRejected(error)) {
           auth.logout().subscribe();
-          router.navigate(['/login']);
+          // Reemplaza la entrada: "atrás" no vuelve a una pantalla sin sesión.
+          router.navigate(['/login'], { replaceUrl: true });
         }
         return throwError(() => error);
       }),

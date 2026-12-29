@@ -1,5 +1,7 @@
 import { Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map, take } from 'rxjs';
 
 import { AuthService } from './core/services/auth.service';
 import { InstallService } from './core/services/install.service';
@@ -12,6 +14,17 @@ import { NotificationService } from './core/services/notification.service';
   styleUrl: './app.scss',
 })
 export class App {
+  /** Todavía no hay ninguna pantalla: los guards pueden estar consultando el
+   *  servidor, y sin un aviso quedaría todo en blanco. */
+  readonly opening = toSignal(
+    inject(Router).events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      take(1),
+      map(() => false),
+    ),
+    { initialValue: true },
+  );
+
   constructor() {
     const auth = inject(AuthService);
     const notifications = inject(NotificationService);

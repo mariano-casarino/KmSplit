@@ -167,20 +167,17 @@ export class AuthService {
     return this.refreshRequest;
   }
 
+  /** Cierra la sesión. Lo local se borra ya, sin esperar la respuesta: el login
+   *  reanuda la sesión que encuentre guardada, y volvería a entrar con esta. */
   logout(): Observable<unknown> {
     // Enviar refresh en el body para que el backend lo invalide (blacklist)
     // incluso si la cookie httpOnly fue limpiada (iOS PWA).
     const body: Record<string, string> = {};
     const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
     if (stored) body['refresh'] = stored;
+    this.clearLocalSession();
 
-    return this.http.post(`${this.baseUrl}/logout/`, body).pipe(
-      tap(() => this.clearLocalSession()),
-      catchError(() => {
-        this.clearLocalSession();
-        return of(null);
-      }),
-    );
+    return this.http.post(`${this.baseUrl}/logout/`, body).pipe(catchError(() => of(null)));
   }
 
   requestPasswordReset(payload: PasswordResetRequest): Observable<{ detail: string }> {

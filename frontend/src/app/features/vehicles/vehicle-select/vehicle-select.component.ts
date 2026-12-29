@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -79,7 +80,11 @@ export class VehicleSelectComponent {
         this.groupLoaded = true;
         this.applyVehicles();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
+        if (err.status !== 403 && err.status !== 404) {
+          this.failLoading();
+          return;
+        }
         // el grupo activo ya no existe (nos sacaron, lo borraron...) ->
         // limpiamos la elección y volvemos al selector
         this.groupService.clearActiveGroup();
@@ -93,11 +98,13 @@ export class VehicleSelectComponent {
         this.vehiclesLoaded = true;
         this.applyVehicles();
       },
-      error: () => {
-        this.errorMessage.set('No pudimos cargar tus vehículos.');
-        this.loading.set(false);
-      },
+      error: () => this.failLoading(),
     });
+  }
+
+  private failLoading(): void {
+    this.errorMessage.set('No pudimos cargar tus vehículos.');
+    this.loading.set(false);
   }
 
   private applyVehicles(): void {
