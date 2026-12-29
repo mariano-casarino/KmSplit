@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, catchError, finalize, of, shareReplay, tap } from 'rxjs';
 
@@ -22,6 +22,12 @@ import { VehicleService } from './vehicle.service';
 
 const ACCESS_TOKEN_KEY = 'kmsplit_access_token';
 const REFRESH_TOKEN_KEY = 'kmsplit_refresh_token';
+
+/** El servidor rechazó la sesión. Solo un 401 del refresh lo dice: sin red, con
+ *  un 5xx o un 429 no se sabe, y cerrarla obligaría a entrar de nuevo. */
+export function isSessionRejected(refreshError: unknown): boolean {
+  return refreshError instanceof HttpErrorResponse && refreshError.status === 401;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

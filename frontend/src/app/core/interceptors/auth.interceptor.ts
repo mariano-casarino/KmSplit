@@ -1,57 +1,80 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, switchMap, throwError } from 'rxjs';
 
-import { AuthService } from '../services/auth.service';
+import { AuthService, isSessionRejected } from '../services/auth.service';
+
+/** Endpoints que no usan el access token. Mandarles uno vencido alcanza para
+ *  que el backend los rechace con 401, y renovarlo ahí no tiene sentido. */
+const PUBLIC_ENDPOINTS = [
+  '/auth/login/',
+  '/auth/register/',
+  '/auth/google/',
+  '/auth/refresh/',
+  '/auth/logout/',
+  '/auth/password-reset/',
+];
 
 /**
- * Agrega "Authorization: Bearer <token>" a cada request (salvo
- * login/register), y "withCredentials: true" a TODOS -- esto último es lo
- * que hace que el navegador mande la cookie httpOnly del refresh token en
- * /auth/refresh y /auth/logout (en el resto de los endpoints la cookie
- * tiene path=/api/auth/, así que ni se manda).
+ * Agrega "withCredentials: true" a TODOS los pedidos, que es lo que hace que el
+ * navegador mande la cookie httpOnly del refresh token a /auth/, y
+ * "Authorization: Bearer <token>" a los que necesitan sesión.
  *
- * Si el backend responde 401 (access token vencido), intenta renovarlo con
- * /auth/refresh (que usa la cookie, no necesita nada de acá) y reintenta
- * la request original. Si el refresh también falla, cierra la sesión y
- * manda al login.
+ * Si el backend responde 401 (access token vencido), renueva con /auth/refresh/
+ * y repite el pedido original una vez. La sesión se cierra solo si el refresh
+ * responde 401. Cualquier otro error, del refresh (sin red, 5xx, 429) o del
+ * pedido repetido, le llega a la pantalla y la sesión sigue.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  const isAuthEndpoint = req.url.includes('/auth/login') || req.url.includes('/auth/register');
-  const isRefreshEndpoint = req.url.includes('/auth/refresh');
-  const token = auth.accessToken;
-
-  let authReq = req.clone({ withCredentials: true });
-  if (token && !isAuthEndpoint) {
-    authReq = authReq.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+  if (PUBLIC_ENDPOINTS.some((path) => req.url.includes(path))) {
+    return next(req.clone({ withCredentials: true }));
   }
 
-  return next(authReq).pipe(
-    catchError((error: HttpErrorResponse) => {
-      const shouldTryRefresh = error.status === 401 && !isAuthEndpoint && !isRefreshEndpoint;
+  const send = (token: string | null): Observable<HttpEvent<unknown>> =>
+    next(withToken(req, token));
 
-      if (shouldTryRefresh) {
-        return auth.refresh().pipe(
-          switchMap(({ access }) => {
-            const retryReq = req.clone({
-              withCredentials: true,
-              setHeaders: { Authorization: `Bearer ${access}` },
-            });
-            return next(retryReq);
-          }),
-          catchError((refreshError) => {
-            auth.logout().subscribe();
-            router.navigate(['/login']);
-            return throwError(() => refreshError);
-          }),
+  const renewAndSend = (): Observable<HttpEvent<unknown>> =>
+    auth.refresh().pipe(
+      // Antes del switchMap a propósito: acá solo llegan errores del refresh.
+      catchError((error: unknown) => {
+        if (isSessionRejected(error)) {
+          auth.logout().subscribe();
+          router.navigate(['/login']);
+        }
+        return throwError(() => error);
+      }),
+      switchMap(({ access }) => send(access)),
+    );
+
+  const sentToken = auth.accessToken;
+
+  return send(sentToken).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status !== 401) return throwError(() => error);
+
+      // Otro pedido cambió el token mientras este estaba en vuelo: alcanza con
+      // repetirlo con el nuevo.
+      const currentToken = auth.accessToken;
+      if (currentToken && currentToken !== sentToken) {
+        return send(currentToken).pipe(
+          catchError((retryError: HttpErrorResponse) =>
+            retryError.status === 401 ? renewAndSend() : throwError(() => retryError),
+          ),
         );
       }
 
-      return throwError(() => error);
+      return renewAndSend();
     }),
   );
 };
+
+function withToken(req: HttpRequest<unknown>, token: string | null): HttpRequest<unknown> {
+  return req.clone({
+    withCredentials: true,
+    setHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+}
