@@ -82,9 +82,32 @@ class TestFuelLoadNotifications:
 
         n = owners.first()
         assert n.kind == "fuel"
-        assert "12500.50" in n.message
+        assert "$12.500,50" in n.message
         assert n.link == f"/vehiculo/{vehicle.id}/resumen"
         assert n.record_id == FuelLoad.objects.get(vehicle=vehicle).id
+
+    @pytest.mark.parametrize(
+        ("amount", "shown"),
+        [
+            ("60000.00", "cargó $60.000 de combustible"),
+            ("12500.50", "cargó $12.500,50 de combustible"),
+            ("1234567.89", "cargó $1.234.567,89 de combustible"),
+            ("999.00", "cargó $999 de combustible"),
+        ],
+    )
+    def test_fuel_load_amount_uses_argentine_format(self, family, vehicle, amount, shown):
+        response = auth_client(family["admin"]).post(
+            "/api/fuel-loads/",
+            {
+                "vehicle": vehicle.id,
+                "load_date": "2026-07-02",
+                "odometer_km": 1100,
+                "amount": amount,
+            },
+        )
+        assert response.status_code == 201
+
+        assert shown in Notification.objects.get(recipient=family["owner"]).message
 
     def test_fuel_load_exposes_vehicle_and_record_in_api(self, family, vehicle):
         client = auth_client(family["admin"])

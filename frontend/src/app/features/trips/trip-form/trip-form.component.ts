@@ -15,6 +15,7 @@ import { Trip } from '../../../core/models/trip.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { TripService } from '../../../core/services/trip.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { formatDate, todayIso } from '../../../core/utils/dates';
 import { formatKm } from '../../../core/utils/format-args';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -112,7 +113,7 @@ export class TripFormComponent implements OnInit {
   deleting = signal(false);
 
   form = this.fb.nonNullable.group({
-    trip_date: [this.today(), Validators.required],
+    trip_date: [todayIso(), Validators.required],
     start_km: [0, [Validators.required, Validators.min(0)]],
     end_km: ['', [Validators.required, Validators.pattern(/^\d+$/)]],
   });
@@ -284,7 +285,7 @@ export class TripFormComponent implements OnInit {
     this.errorMessage.set(null);
     this.saveSuccess.set(false);
     this.form.reset({
-      trip_date: this.today(),
+      trip_date: todayIso(),
       start_km: this.defaultStartKm,
       end_km: '',
     });
@@ -340,10 +341,9 @@ export class TripFormComponent implements OnInit {
     const trip = this.editingTrip();
     if (!trip) return '';
     const name = this.editingTripUserName() ?? (this.userName() || 'un integrante');
-    const [year, month, day] = trip.trip_date.split('-');
     return (
       `¿Estás seguro que querés eliminar el registro de ${name} del ` +
-      `${day}/${month}/${year}, de ${formatKm(trip.start_km)} a ` +
+      `${formatDate(trip.trip_date)}, de ${formatKm(trip.start_km)} a ` +
       `${formatKm(trip.end_km)} km con ${formatKm(trip.km_traveled)} km de total?`
     );
   }
@@ -447,9 +447,5 @@ export class TripFormComponent implements OnInit {
     } else {
       this.goBack();
     }
-  }
-
-  private today(): string {
-    return new Date().toISOString().slice(0, 10);
   }
 }

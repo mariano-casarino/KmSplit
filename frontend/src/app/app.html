@@ -1,3 +1,6 @@
 <main>
+  @if (opening()) {
+    <p class="opening muted" role="status">Cargando...</p>
+  }
   <router-outlet></router-outlet>
 </main>

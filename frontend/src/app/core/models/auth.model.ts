@@ -57,6 +57,12 @@ export interface PasswordResetConfirmRequest {
 
 export interface AccessTokenResponse {
   access: string;
-  /** Refresh token (respaldo en localStorage para iOS PWA que limpia cookies httpOnly). */
+  /** Viene solo si se eligió mantener la sesión iniciada: es el respaldo en
+   *  localStorage para la PWA de iOS, que limpia las cookies httpOnly. */
   refresh?: string;
+}
+
+/** Respuesta de POST /auth/change-password/: el aviso y la sesión renovada. */
+export interface ChangePasswordResponse extends AccessTokenResponse {
+  detail: string;
 }

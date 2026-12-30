@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { restoreTime, useArgentinaTime } from '../../../../testing/argentina-time';
 import { FuelLoadFormComponent } from './fuel-load-form.component';
 
 function paramMap(params: Record<string, string>) {
@@ -316,5 +317,73 @@ describe('FuelLoadFormComponent (monto y litros)', () => {
     const input = (fixture.nativeElement as HTMLElement).querySelector('#odometer_km');
     expect(input?.getAttribute('inputmode')).toBe('numeric');
     drain();
+  });
+});
+
+describe('FuelLoadFormComponent (fechas en Argentina, 22:30)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    // A esta hora en UTC ya es 30/12.
+    useArgentinaTime('2026-12-29T22:30');
+
+    await TestBed.configureTestingModule({
+      imports: [FuelLoadFormComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: paramMap({ id: '3' }), queryParamMap: paramMap({}) },
+            queryParamMap: { subscribe: (fn: (p: unknown) => void) => fn(paramMap({})) },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => restoreTime());
+
+  it('una carga nueva arranca con la fecha de hoy', () => {
+    const fixture = TestBed.createComponent(FuelLoadFormComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.controls.load_date.value).toBe('2026-12-29');
+  });
+
+  it('la lista de liquidaciones muestra el día que se cargó, no el anterior', () => {
+    const fixture = TestBed.createComponent(FuelLoadFormComponent);
+    fixture.detectChanges();
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (url.includes('/settlements/')) {
+        req.flush([
+          {
+            id: 9,
+            vehicle: 3,
+            fuel_load: 5,
+            period_start_km: 1000,
+            period_end_km: 1100,
+            total_amount: 10000,
+            status: 'pendiente',
+            load_date: '2026-12-20',
+            loaded_by: 1,
+            loaded_by_name: 'Mariano',
+            created_at: '2026-12-20T10:00:00-03:00',
+            details: [],
+          },
+        ]);
+      } else {
+        req.flush(url.includes('unread_count') ? { count: 0 } : []);
+      }
+    }
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text.match(/(\d{2}\/\d{2}) · Mariano/)?.[1]).toBe('20/12');
   });
 });

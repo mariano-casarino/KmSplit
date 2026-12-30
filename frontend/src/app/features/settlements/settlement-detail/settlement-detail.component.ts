@@ -16,6 +16,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
 import { SettlementService } from '../../../core/services/settlement.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { formatDate } from '../../../core/utils/dates';
 import { activeMemberIds } from '../../../core/utils/members';
 import { canTogglePaid, paymentNote, pendingAmount } from '../../../core/utils/payments';
 import { equalSplitNote } from '../../../core/utils/settlement-note';
@@ -86,14 +87,7 @@ export class SettlementDetailComponent implements OnInit {
     return ids !== null && !ids.has(userId);
   }
 
-  formatDate(iso: string): string {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const yyyy = d.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
-  }
+  readonly formatDate = formatDate;
 
   periodKm = computed(() => {
     const s = this.settlement();

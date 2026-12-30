@@ -2,20 +2,22 @@ import base64
 import json
 import logging
 import time
+import traceback
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.utils import timezone
 from google.auth.transport import requests
 from google.oauth2 import id_token
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
@@ -28,12 +30,17 @@ from .serializers import (
     GoogleLoginSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
+    SessionRefreshSerializer,
     UserSerializer,
 )
 
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_SECONDS = 15 * 60  # 15 minutos
 REFRESH_COOKIE_NAME = "kmsplit_refresh"
+
+# Lo que quiere decir que un refresh token ya no sirve: vencido, mal formado o en
+# la blacklist, con la contraseña cambiada, o de un usuario inactivo o borrado.
+INVALID_SESSION_ERRORS = (TokenError, AuthenticationFailed, ValidationError, User.DoesNotExist)
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +75,52 @@ def _set_refresh_cookie(response, refresh_token: str, remember: bool = True) -> 
 
 def _clear_refresh_cookie(response) -> None:
     response.delete_cookie(REFRESH_COOKIE_NAME, path="/api/auth/")
+
+
+def _session_response(refresh: RefreshToken, remember: bool, **extra) -> Response:
+    """
+    La respuesta de todo lo que abre o renueva una sesión: login, Google, refresh
+    y cambio de contraseña.
+
+    El refresh lleva la elección de "mantener sesión iniciada", para que siga
+    después de rotar, y va siempre en la cookie. En el body va solo si se eligió
+    mantenerla: es el respaldo para la PWA de iOS, donde la cookie se limpia al
+    relanzar la app. Si no, la sesión tiene que terminar cuando se va la cookie.
+    """
+    refresh["kmsplit_remember"] = remember
+    data = {**extra, "access": str(refresh.access_token)}
+    if remember:
+        data["refresh"] = str(refresh)
+    response = Response(data)
+    _set_refresh_cookie(response, str(refresh), remember=remember)
+    return response
+
+
+def _refresh_from_request(request) -> str | None:
+    """El refresh token del pedido: la cookie httpOnly (primario) o el body
+    (respaldo para la PWA de iOS, donde la cookie se limpia al relanzarla)."""
+    return (
+        request.COOKIES.get(REFRESH_COOKIE_NAME)
+        or str(request.data.get("refresh") or "").strip()
+        or None
+    )
+
+
+def _remember_from_token(refresh_token: str | None) -> bool:
+    """
+    Lee del refresh token si el usuario eligió mantener la sesión iniciada. No
+    lo valida: sirve también con uno que ya rotó. Sin token, o si no se puede
+    leer, False. Un token sin el claim (emitido antes de esta feature) cuenta
+    como True.
+    """
+    try:
+        # JWT = header.payload.signature
+        payload = refresh_token.split(".")[1]
+        padded = payload + "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(padded))
+        return bool(claims.get("kmsplit_remember", True))
+    except Exception:
+        return False
 
 
 def _parse_remember(value) -> bool:
@@ -106,10 +159,8 @@ class RegisterView(generics.CreateAPIView):
 
 class LockedLoginView(TokenObtainPairView):
     """
-    POST /api/auth/login/ — devuelve el access token en el body como
-    siempre, pero el refresh token ya NO viaja en el JSON: se manda como
-    cookie httpOnly, invisible para JavaScript. También sigue teniendo el
-    bloqueo de cuenta tras intentos fallidos que ya teníamos.
+    POST /api/auth/login/ — abre la sesión (ver _session_response). Bloquea la
+    cuenta por un rato tras varios intentos fallidos.
     """
 
     throttle_classes = [ScopedRateThrottle]
@@ -149,28 +200,8 @@ class LockedLoginView(TokenObtainPairView):
             cache.delete(attempts_key)
             cache.delete(lockout_key)
 
-        # sacar el refresh del body: lo devolvemos al frontend (respaldo en
-        # localStorage) Y lo seteamos como cookie httpOnly (mecanismo primario).
-        refresh_token = response.data.get("refresh")
-        if refresh_token:
-            remember = _parse_remember(request.data.get("remember", True))
-            # inyectamos el claim "remember" en el refresh token para que la
-            # persistencia sobreviva a la rotación: cada refresh nuevo re-aplica
-            # la misma cookie (7 días vs de sesión) que eligió el usuario.
-            try:
-                token = RefreshToken(refresh_token)
-                token["kmsplit_remember"] = remember
-                cookie_token = str(token)
-            except Exception:
-                cookie_token = refresh_token
-            try:
-                _set_refresh_cookie(response, cookie_token, remember=remember)
-            except Exception:
-                # nunca dejamos que un fallo al setear la cookie tumbe el login:
-                # el access token igual se devuelve en el body.
-                pass
-
-        return response
+        remember = _parse_remember(request.data.get("remember", True))
+        return _session_response(RefreshToken(response.data["refresh"]), remember)
 
 
 class GoogleLoginView(APIView):
@@ -285,93 +316,63 @@ class GoogleLoginView(APIView):
                 user.save(update_fields=list(fields))
 
         remember = _parse_remember(request.data.get("remember", True))
-        refresh = RefreshToken.for_user(user)
-        refresh["kmsplit_remember"] = remember
-        response = Response(
-            {
-                "access": str(refresh.access_token),
-                "refresh": str(refresh),
-            }
-        )
-        try:
-            _set_refresh_cookie(response, str(refresh), remember=remember)
-        except Exception:
-            # nunca dejamos que un fallo al setear la cookie tumbe el login:
-            # el access token igual se devuelve en el body.
-            pass
-        return response
+        return _session_response(RefreshToken.for_user(user), remember)
 
 
 class CookieTokenRefreshView(TokenRefreshView):
     """
-    POST /api/auth/refresh/ — a diferencia del original de simplejwt, NO
-    espera el refresh token en el body del request: lo lee de la cookie
-    httpOnly. Como ROTATE_REFRESH_TOKENS está activado, cada refresh exitoso
-    invalida el token viejo y pone uno nuevo en la cookie.
+    POST /api/auth/refresh/ — renueva la sesión: invalida el refresh token que
+    llega (en la cookie o, si falta, en el body) y entrega uno nuevo.
+
+    401 quiere decir una sola cosa: esa sesión ya no sirve, y se borra la cookie.
+    Cualquier otra falla es nuestra (la base, por ejemplo) y no dice nada de la
+    sesión: 503, que el frontend reintenta, sin tocar la cookie.
     """
 
     def post(self, request, *args, **kwargs):
-        # Prioridad: cookie httpOnly (primario) → body (respaldo para iOS PWA
-        # donde la cookie se limpia al relanzar la app desde el atajo).
-        refresh_token = (
-            request.COOKIES.get(REFRESH_COOKIE_NAME)
-            or (request.data.get("refresh") or "").strip()
-            or None
-        )
+        refresh_token = _refresh_from_request(request)
         if not refresh_token:
             return Response(
                 {"detail": "No hay sesión activa."}, status=status.HTTP_401_UNAUTHORIZED
             )
 
-        serializer = TokenRefreshSerializer(data={"refresh": refresh_token})
         try:
-            serializer.is_valid(raise_exception=True)
-        except Exception:
+            return self._renew(refresh_token)
+        except INVALID_SESSION_ERRORS:
             response = Response(
                 {"detail": "La sesión expiró. Volvé a iniciar sesión."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
             _clear_refresh_cookie(response)
             return response
-
-        data = serializer.validated_data
-        new_refresh = data.get("refresh")  # presente porque ROTATE_REFRESH_TOKENS=True
-        response = Response(
-            {
-                "access": data["access"],
-                # el refresh nuevo viaja en el body para que el frontend lo
-                # guarde como respaldo (localStorage); la cookie sigue siendo el
-                # mecanismo primario de sesión.
-                "refresh": new_refresh or "",
-            }
-        )
-
-        if new_refresh:
-            # preservamos la persistencia que el usuario eligió al iniciar
-            # sesión (cookie de 7 días si marcó "recordarme", de sesión si no)
-            remember = self._remember_from_token(refresh_token)
-            try:
-                token = RefreshToken(new_refresh)
-                token["kmsplit_remember"] = remember
-                cookie_token = str(token)
-            except Exception:
-                cookie_token = new_refresh
-            _set_refresh_cookie(response, cookie_token, remember=remember)
-
-        return response
+        except Exception as exc:
+            self._log_failure(exc)
+            return Response(
+                {"detail": "No pudimos renovar la sesión. Probá de nuevo en un momento."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
     @staticmethod
-    def _remember_from_token(refresh_token: str) -> bool:
-        """Lee el claim "kmsplit_remember" del payload (sin validar firma/rotación)."""
-        try:
-            # JWT = header.payload.signature
-            payload = refresh_token.split(".")[1]
-            padded = payload + "=" * (-len(payload) % 4)
-            claims = json.loads(base64.urlsafe_b64decode(padded))
-            return bool(claims.get("kmsplit_remember", True))
-        except Exception:
-            # sin claim (tokens emitidos antes de esta feature): asumimos 7 días
-            return True
+    @transaction.atomic
+    def _renew(refresh_token: str) -> Response:
+        """En una sola transacción: si algo falla antes de tener lista la
+        respuesta, el refresh viejo no queda invalidado y se puede reintentar."""
+        serializer = SessionRefreshSerializer(data={"refresh": refresh_token})
+        serializer.is_valid(raise_exception=True)
+        return _session_response(
+            RefreshToken(serializer.validated_data["refresh"]),
+            remember=_remember_from_token(refresh_token),
+        )
+
+    @staticmethod
+    def _log_failure(exc: Exception) -> None:
+        """Del mensaje va solo la primera línea: las que siguen pueden traer la
+        fila que rechazó la base, y ahí está el token."""
+        message = str(exc).split("\n", 1)[0]
+        where = "".join(traceback.format_tb(exc.__traceback__))
+        logger.error(
+            "No se pudo renovar una sesión. %s: %s\n%s", type(exc).__name__, message, where
+        )
 
 
 class LogoutView(APIView):
@@ -385,12 +386,7 @@ class LogoutView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        # Cookie (primario) o body (respaldo para iOS PWA sin cookie).
-        refresh_token = (
-            request.COOKIES.get(REFRESH_COOKIE_NAME)
-            or (request.data.get("refresh") or "").strip()
-            or None
-        )
+        refresh_token = _refresh_from_request(request)
         if refresh_token:
             try:
                 RefreshToken(refresh_token).blacklist()
@@ -425,7 +421,11 @@ class MeView(APIView):
 
 class ChangePasswordView(APIView):
     """POST /api/auth/change-password/ — cambia la contraseña del usuario
-    logueado. Requiere la contraseña actual y valida la nueva."""
+    logueado. Requiere la contraseña actual y valida la nueva.
+
+    El cambio cierra todas las sesiones de la cuenta. A la que lo pidió se le
+    devuelve un par de tokens nuevo (y la cookie), con la misma elección de
+    "mantener sesión iniciada" que tenía."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -437,7 +437,11 @@ class ChangePasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save(update_fields=["password"])
-        return Response({"detail": "Contraseña actualizada."})
+
+        remember = _remember_from_token(_refresh_from_request(request))
+        return _session_response(
+            RefreshToken.for_user(request.user), remember, detail="Contraseña actualizada."
+        )
 
 
 class UserDetailView(APIView):
@@ -610,7 +614,8 @@ class PasswordResetConfirmView(APIView):
     POST /api/auth/password-reset/confirm/  body:
     {"email": "...", "code": "123456", "new_password": "...", "confirm_password": "..."}
     Revisa el código una vez más y, si es válido, setea la nueva contraseña
-    y consume el código (no se puede reutilizar).
+    y consume el código (no se puede reutilizar). Cierra todas las sesiones de
+    la cuenta y borra la cookie de la que hubiera en este navegador.
     """
 
     permission_classes = [permissions.AllowAny]
@@ -667,4 +672,6 @@ class PasswordResetConfirmView(APIView):
         )
         cache.delete(_attempts_key(email))
 
-        return Response({"detail": "Contraseña actualizada. Ya podés iniciar sesión."})
+        response = Response({"detail": "Contraseña actualizada. Ya podés iniciar sesión."})
+        _clear_refresh_cookie(response)
+        return response

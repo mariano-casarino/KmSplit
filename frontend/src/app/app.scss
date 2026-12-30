@@ -1,0 +1,14 @@
+/* Aparece recién a los 300 ms: si la primera pantalla abre rápido, no se ve. */
+.opening {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  animation: opening-in 0.2s ease-out 0.3s backwards;
+}
+
+@keyframes opening-in {
+  from {
+    opacity: 0;
+  }
+}

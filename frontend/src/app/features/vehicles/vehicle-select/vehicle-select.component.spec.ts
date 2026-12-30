@@ -154,3 +154,47 @@ describe('VehicleSelectComponent: qué queda guardado después de salir del grup
     http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/vehicles/')).flush([]);
   });
 });
+
+describe('VehicleSelectComponent: si no se puede cargar el grupo', () => {
+  let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    localStorage.setItem('kmsplit_active_group', '7');
+    await TestBed.configureTestingModule({
+      imports: [VehicleSelectComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  });
+
+  afterEach(() => localStorage.clear());
+
+  function failGroup(status: number): string {
+    const fixture = TestBed.createComponent(VehicleSelectComponent);
+    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano' });
+    http.expectOne((r) => r.url.endsWith('/vehicles/')).flush([]);
+    const req = http.expectOne((r) => r.url.endsWith('/groups/7/'));
+    if (status === 0) req.error(new ProgressEvent('error'));
+    else req.flush({}, { status, statusText: 'Error' });
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it.each([403, 404])('con un %i olvida el grupo y va al selector', (status) => {
+    failGroup(status);
+
+    expect(TestBed.inject(GroupService).getActiveGroupId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/grupos/selector']);
+  });
+
+  it.each([0, 429, 500])('con un %i conserva el grupo y muestra el error ahí mismo', (status) => {
+    const text = failGroup(status);
+
+    expect(TestBed.inject(GroupService).getActiveGroupId()).toBe(7);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(text).toContain('No pudimos cargar tus vehículos.');
+    expect(text).not.toContain('Cargando...');
+  });
+});
