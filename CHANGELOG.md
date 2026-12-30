@@ -11,7 +11,27 @@ en el historial de Git.
 
 ## [Publicado]
 
-## [1.1.3] — 2026-12-30
+## [1.1.4] — 2026-12-30
+
+La app abre más rápido y avisa mejor cuando algo falla.
+
+### Cambiado
+
+- **Abrir la app es más rápido**: va directo al último vehículo, con menos
+  pedidos y menos datos descargados.
+
+### Corregido
+
+- **"Mantener sesión iniciada" destildado en la app instalada en iPhone**: al
+  cerrar la app y volver a abrirla, pide iniciar sesión.
+- **Marcar un pago después de un recálculo**: la liquidación se actualiza y avisa
+  que hay que revisar los montos, en lugar de mostrar un error.
+- **Los errores al marcar un pago o eliminar una carga** ya no reemplazan la
+  pantalla, y el mensaje explica qué pasó.
+- El dueño de un grupo no puede cambiar su propio rol ni darse de baja sin
+  dejar a otro integrante como dueño.
+
+## [1.1.3] — 2026-12-29
 
 Sesiones más confiables y fechas en hora local.
 
