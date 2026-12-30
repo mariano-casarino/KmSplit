@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from . import services
+from .formatting import format_money
 from .models import (
     FuelLoad,
     Group,
@@ -536,7 +537,7 @@ class FuelLoadViewSet(LockVehicleOnWriteMixin, viewsets.ModelViewSet):
             vehicle=fuel_load.vehicle,
             kind="fuel",
             message=(
-                f"{self.request.user.name} cargó ${fuel_load.amount} de "
+                f"{self.request.user.name} cargó ${format_money(fuel_load.amount)} de "
                 f"combustible. Hay un resumen nuevo."
             ),
             link=f"/vehiculo/{fuel_load.vehicle_id}/resumen",

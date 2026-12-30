@@ -30,11 +30,11 @@ import { NotificationsBellComponent } from '../../shared/notifications-bell/noti
 import { ArgNumberPipe } from '../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../shared/back-button/back-button.component';
 import { avatarColor } from '../../shared/avatar/avatar.util';
+import { isoDaysAgo } from '../../core/utils/dates';
 import { formatKm, formatMoney } from '../../core/utils/format-args';
 import { estimateOpenPeriod } from '../../core/utils/consumption';
 import {
   createFlashHighlight,
-  isoDaysAgo,
   parseHighlightRequest,
   periodGaps,
   recordKey,
@@ -508,15 +508,13 @@ export class SummaryComponent implements OnInit, AfterViewInit, OnDestroy {
    *  detection y cada llamada recorría TODOS los viajes y armaba un Map. */
   readonly usageByMember = computed(() => {
     const days = this.periodDays[this.selectedPeriod()];
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - days);
-    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const cutoff = isoDaysAgo(days);
 
     const members = (this.group()?.members ?? []).filter((m) => m.is_active);
     const kmByUser = new Map<number, number>();
 
     for (const trip of this.trips()) {
-      if (trip.trip_date >= cutoffStr) {
+      if (trip.trip_date >= cutoff) {
         kmByUser.set(trip.user, (kmByUser.get(trip.user) ?? 0) + trip.km_traveled);
       }
     }

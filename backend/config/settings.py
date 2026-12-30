@@ -203,6 +203,10 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    # Cada token queda atado a la contraseña con la que se emitió: al cambiarla,
+    # dejan de servir los anteriores. simplejwt lo controla en el access; en el
+    # refresh lo hace SessionRefreshSerializer.
+    "CHECK_REVOKE_TOKEN": True,
     # Firma atada al deploy: Railway inyecta RAILWAY_DEPLOYMENT_ID, único por
     # cada deploy. Al cambiar la firma, todo JWT emitido antes queda inválido
     # y TODOS los usuarios deben volver a ingresar tras cada deploy (evita las

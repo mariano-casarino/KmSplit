@@ -1,6 +1,8 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
 from core.validators import validate_image_data_uri
 
@@ -70,6 +72,16 @@ class GoogleLoginSerializer(serializers.Serializer):
     en la vista (id_token.verify_oauth2_token)."""
 
     credential = serializers.CharField(trim_whitespace=True)
+
+
+class SessionRefreshSerializer(TokenRefreshSerializer):
+    """El refresh de simplejwt, con el mismo control que tiene el access: que el
+    usuario siga activo y que su contraseña sea la de cuando se emitió el token
+    (CHECK_REVOKE_TOKEN). Va antes de renovar, así un token rechazado no rota."""
+
+    def validate(self, attrs):
+        JWTAuthentication().get_user(self.token_class(attrs["refresh"]))
+        return super().validate(attrs)
 
 
 class ChangePasswordSerializer(serializers.Serializer):

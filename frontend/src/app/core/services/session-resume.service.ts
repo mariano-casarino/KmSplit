@@ -9,7 +9,8 @@ import { VehicleService } from './vehicle.service';
 const LAST_GROUP_ACCESS_KEY = 'kmsplit_last_group_access';
 
 /**
- * Decide a dónde mandar al usuario después de iniciar sesión.
+ * Decide a dónde mandar al usuario después de iniciar sesión, o al abrir la
+ * app con una sesión guardada.
  *
  * Si ya venía trabajando en un grupo y vehículo, lo deja directo en su
  * último vehículo (salta la cadena grupos -> vehículos). Si no tiene grupos,
@@ -52,6 +53,13 @@ export class SessionResumeService {
         );
       }),
     );
+  }
+
+  /** Ruta con lo que quedó guardado en el dispositivo, para cuando no se puede
+   *  consultar el servidor. La pantalla del vehículo deja reintentar. */
+  savedRoute(): string[] {
+    const lastId = this.vehicleService.getLastVehicleId();
+    return lastId !== null ? ['/vehiculo', String(lastId)] : ['/grupos/selector'];
   }
 
   /** Grupo objetivo: el activo si sigue existiendo; si no, el de acceso más

@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { restoreTime, useArgentinaTime } from '../../../../testing/argentina-time';
 import { PagosComponent } from './pagos.component';
 
 function paramMap(params: Record<string, string>) {
@@ -267,5 +268,44 @@ describe('PagosComponent (pagos con otro monto)', () => {
     for (const req of http.match(() => true)) {
       req.flush(req.request.url.includes('unread_count') ? { count: 0 } : []);
     }
+  });
+});
+
+describe('PagosComponent (fecha de la carga en Argentina)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    useArgentinaTime('2026-07-15T10:00');
+
+    await TestBed.configureTestingModule({
+      imports: [PagosComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: paramMap({ id: '3' }), queryParamMap: paramMap({}) },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => restoreTime());
+
+  it('muestra el día que se cargó, no el anterior', () => {
+    const fixture = TestBed.createComponent(PagosComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/auth/me/')).flush({ id: 1, name: 'Mariano' });
+    http.expectOne((r) => r.url.endsWith('/vehicles/3/dashboard/')).flush(DASHBOARD);
+    fixture.detectChanges();
+
+    // load_date: '2026-07-10'
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text.match(/\d{2}\/\d{2}\/\d{4}/)?.[0]).toBe('10/07/2026');
   });
 });

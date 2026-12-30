@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { restoreTime, useArgentinaTime } from '../../../../testing/argentina-time';
 import { TripService } from '../../../core/services/trip.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { TripFormComponent } from './trip-form.component';
@@ -406,5 +407,36 @@ describe('TripFormComponent: km inicial al día con otro dispositivo cargando vi
 
     expect(el.querySelector('#start_km')?.getAttribute('inputmode')).toBe('numeric');
     expect(el.querySelector('#end_km')?.getAttribute('inputmode')).toBe('numeric');
+  });
+});
+
+describe('TripFormComponent (fecha de hoy en Argentina, 22:30)', () => {
+  beforeEach(async () => {
+    // A esta hora en UTC ya es 30/12.
+    useArgentinaTime('2026-12-29T22:30');
+
+    await TestBed.configureTestingModule({
+      imports: [TripFormComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: paramMap({ id: '3' }), queryParamMap: paramMap({}) },
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => restoreTime());
+
+  it('un viaje nuevo arranca con la fecha de hoy', () => {
+    const fixture = TestBed.createComponent(TripFormComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.controls.trip_date.value).toBe('2026-12-29');
   });
 });

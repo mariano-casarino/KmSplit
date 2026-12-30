@@ -1,11 +1,23 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, catchError, finalize, of, shareReplay, tap } from 'rxjs';
+import {
+  BehaviorSubject,
+  Observable,
+  catchError,
+  finalize,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+  timeout,
+} from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
   AccessTokenResponse,
   ChangePasswordRequest,
+  ChangePasswordResponse,
   GoogleLoginRequest,
   LoginRequest,
   PasswordResetConfirmRequest,
@@ -17,11 +29,16 @@ import {
 import { User } from '../models/user.model';
 import { retryTransient } from '../../shared/utils/retry-transient.util';
 import { GroupService } from './group.service';
+import { SessionStore } from './session-store.service';
+import { MAX_WAIT_MS, SessionTurns } from './session-turns.service';
 import { TripService } from './trip.service';
 import { VehicleService } from './vehicle.service';
 
-const ACCESS_TOKEN_KEY = 'kmsplit_access_token';
-const REFRESH_TOKEN_KEY = 'kmsplit_refresh_token';
+/** El servidor rechazó la sesión. Solo un 401 del refresh lo dice: sin red, con
+ *  un 5xx o un 429 no se sabe, y cerrarla obligaría a entrar de nuevo. */
+export function isSessionRejected(refreshError: unknown): boolean {
+  return refreshError instanceof HttpErrorResponse && refreshError.status === 401;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -30,6 +47,8 @@ export class AuthService {
   private groupService = inject(GroupService);
   private vehicleService = inject(VehicleService);
   private tripService = inject(TripService);
+  private session = inject(SessionStore);
+  private turns = inject(SessionTurns);
 
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   currentUser$ = this.currentUserSubject.asObservable();
@@ -39,6 +58,9 @@ export class AuthService {
    *  Evita que la rotación invalide tokens entre sí y cierre la sesión. */
   private refreshRequest: Observable<AccessTokenResponse> | null = null;
 
+  /** El logout que todavía no salió, con el refresh que tiene que invalidar. */
+  private closing: { refresh: string | null } | null = null;
+
   /** fetchMe() compartido: evita disparar /auth/me en cada pantalla cuando
    *  ya está en vuelo (varios componentes montando a la vez). */
   private fetchMeRequest: Observable<User> | null = null;
@@ -47,11 +69,11 @@ export class AuthService {
   private userCache = new Map<number, User>();
 
   get accessToken(): string | null {
-    return localStorage.getItem(ACCESS_TOKEN_KEY);
+    return this.session.accessToken;
   }
 
   isAuthenticated(): boolean {
-    return !!this.accessToken;
+    return this.session.exists();
   }
 
   /** True si el access token sigue vigente por al menos ~30 min.
@@ -74,13 +96,7 @@ export class AuthService {
   }
 
   login(payload: LoginRequest): Observable<AccessTokenResponse> {
-    return this.http.post<AccessTokenResponse>(`${this.baseUrl}/login/`, payload).pipe(
-      tap(({ access, refresh }) => {
-        localStorage.setItem(ACCESS_TOKEN_KEY, access);
-        if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
-        this.clearSessionCaches();
-      }),
-    );
+    return this.openSession('login', payload);
   }
 
   register(payload: RegisterRequest): Observable<User> {
@@ -94,13 +110,18 @@ export class AuthService {
    * Devuelve el mismo par access+refresh que el login normal.
    */
   googleLogin(payload: GoogleLoginRequest): Observable<AccessTokenResponse> {
-    return this.http.post<AccessTokenResponse>(`${this.baseUrl}/google/`, payload).pipe(
-      tap(({ access, refresh }) => {
-        localStorage.setItem(ACCESS_TOKEN_KEY, access);
-        if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
-        this.clearSessionCaches();
-      }),
-    );
+    return this.openSession('google', payload);
+  }
+
+  private openSession(path: string, payload: object): Observable<AccessTokenResponse> {
+    return this.turns
+      .run(() => this.http.post<AccessTokenResponse>(`${this.baseUrl}/${path}/`, payload))
+      .pipe(
+        tap((tokens) => {
+          this.session.open(tokens);
+          this.clearSessionCaches();
+        }),
+      );
   }
 
   /**
@@ -136,45 +157,87 @@ export class AuthService {
       .pipe(tap((user) => this.userCache.set(id, user)));
   }
 
-  /** Renueva la sesión.  Intenta: cookie httpOnly (primario) → body
-   *  (respaldo para iOS PWA donde la cookie se limpia al relanzar la app).
-   *  El refresh token nuevo se almacena en AMBOS (cookie + localStorage). */
+  /** Renueva la sesión con la cookie httpOnly o, si falta (iOS PWA), con el
+   *  refresh guardado, que viaja en el body.
+   *
+   *  La comparten todos los que la piden a la vez en esta pestaña, y las demás
+   *  pestañas esperan su turno. No se corta si quien la pidió se va: el servidor
+   *  ya habría invalidado el refresh que el navegador sigue teniendo. */
   refresh(): Observable<AccessTokenResponse> {
     if (!this.refreshRequest) {
-      // El body solo se usa si la cookie falta (backend lo ignora si la cookie existe).
-      const body: Record<string, string> = {};
-      const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
-      if (stored) body['refresh'] = stored;
-
-      this.refreshRequest = this.http
-        .post<AccessTokenResponse>(`${this.baseUrl}/refresh/`, body)
+      const version = this.session.version;
+      this.refreshRequest = this.turns
+        .run(() => this.renew(version))
         .pipe(
-          retryTransient(3),
-          tap(({ access, refresh }) => {
-            localStorage.setItem(ACCESS_TOKEN_KEY, access);
-            if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
-          }),
           finalize(() => (this.refreshRequest = null)),
-          shareReplay({ bufferSize: 1, refCount: true }),
+          shareReplay({ bufferSize: 1, refCount: false }),
         );
     }
     return this.refreshRequest;
   }
 
-  logout(): Observable<unknown> {
-    // Enviar refresh en el body para que el backend lo invalide (blacklist)
-    // incluso si la cookie httpOnly fue limpiada (iOS PWA).
-    const body: Record<string, string> = {};
-    const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
-    if (stored) body['refresh'] = stored;
+  /** `version`: la de la sesión al pedir la renovación. Si mientras tanto se cerró,
+   *  o se entró con otra, la respuesta ya no cuenta, sea cual sea. */
+  private renew(version: string): Observable<AccessTokenResponse> {
+    const isOpen = () => this.session.version === version;
+    const closed = throwError(() => new Error('La sesión se cerró mientras se renovaba.'));
+    if (!isOpen()) return closed;
 
-    return this.http.post(`${this.baseUrl}/logout/`, body).pipe(
-      tap(() => this.clearLocalSession()),
-      catchError(() => {
-        this.clearLocalSession();
-        return of(null);
-      }),
-    );
+    const { accessToken: previousAccess, refreshToken: stored } = this.session;
+    return this.http
+      .post<AccessTokenResponse>(`${this.baseUrl}/refresh/`, stored ? { refresh: stored } : {})
+      .pipe(
+        retryTransient(3),
+        switchMap((tokens) => {
+          if (!isOpen()) {
+            // el logout que espera su turno tiene que invalidar este, no el anterior
+            if (this.closing && tokens.refresh) this.closing.refresh = tokens.refresh;
+            return closed;
+          }
+          this.session.save(tokens);
+          return of(tokens);
+        }),
+        catchError((error: unknown) => {
+          if (!isSessionRejected(error)) return throwError(() => error);
+          if (!isOpen()) return closed;
+          // El rechazado era un refresh viejo si, mientras tanto, otro pedido (un
+          // cambio de contraseña, otra pestaña) dejó tokens nuevos.
+          const access = this.session.accessToken;
+          return access && access !== previousAccess ? of({ access }) : throwError(() => error);
+        }),
+      );
+  }
+
+  /** Cierra la sesión. Lo local se borra ya, sin esperar la respuesta: el login
+   *  reanuda la sesión que encuentre guardada, y volvería a entrar con esta.
+   *
+   *  Al servidor se le avisa cuando termina la renovación que hubiera en vuelo,
+   *  para invalidar el refresh que quede vigente. Viaja en el body por si falta
+   *  la cookie (iOS PWA). El aviso tiene un tope: sin él, uno que no contesta
+   *  trabaría el próximo inicio de sesión. */
+  logout(): Observable<unknown> {
+    const closing = { refresh: this.session.refreshToken };
+    this.closing = closing;
+    this.clearLocalSession();
+
+    return this.turns
+      .run(() => {
+        this.closing = null;
+        const { refresh } = closing;
+        return this.http
+          .post(`${this.baseUrl}/logout/`, refresh ? { refresh } : {})
+          .pipe(timeout(MAX_WAIT_MS));
+      })
+      .pipe(catchError(() => of(null)));
+  }
+
+  /** Otra pestaña cerró la sesión: esta suelta lo suyo, sin avisar al servidor
+   *  ni tocar lo que haya guardado la otra. */
+  forgetSession(): void {
+    this.turns.awaitedElsewhere();
+    this.session.clearTab();
+    this.currentUserSubject.next(null);
+    this.clearSessionCaches();
   }
 
   requestPasswordReset(payload: PasswordResetRequest): Observable<{ detail: string }> {
@@ -185,8 +248,12 @@ export class AuthService {
     return this.http.post<{ valid: boolean }>(`${this.baseUrl}/password-reset/verify/`, payload);
   }
 
+  /** El cambio cierra todas las sesiones de la cuenta: la que hubiera guardada
+   *  en este navegador también se borra. */
   confirmPasswordReset(payload: PasswordResetConfirmRequest): Observable<{ detail: string }> {
-    return this.http.post<{ detail: string }>(`${this.baseUrl}/password-reset/confirm/`, payload);
+    return this.http
+      .post<{ detail: string }>(`${this.baseUrl}/password-reset/confirm/`, payload)
+      .pipe(tap(() => this.clearLocalSession()));
   }
 
   /** PUT /auth/me/ — actualiza apodo (name) y apellido (last_name). El email
@@ -202,16 +269,25 @@ export class AuthService {
     );
   }
 
-  /** POST /auth/change-password/ — cambia la contraseña del usuario logueado. */
-  changePassword(payload: ChangePasswordRequest): Observable<{ detail: string }> {
-    return this.http.post<{ detail: string }>(`${this.baseUrl}/change-password/`, payload);
+  /** POST /auth/change-password/ — cambia la contraseña del usuario logueado.
+   *  El cambio cierra todas las sesiones de la cuenta; esta sigue con los tokens
+   *  nuevos que vienen en la respuesta. El refresh guardado viaja en el body por
+   *  si falta la cookie (iOS PWA): de ahí sale si la sesión se mantiene iniciada. */
+  changePassword(payload: ChangePasswordRequest): Observable<ChangePasswordResponse> {
+    const stored = this.session.refreshToken;
+    const body = stored ? { ...payload, refresh: stored } : payload;
+    const version = this.session.version;
+
+    return this.http.post<ChangePasswordResponse>(`${this.baseUrl}/change-password/`, body).pipe(
+      tap((tokens) => {
+        if (this.session.version === version) this.session.save(tokens);
+      }),
+    );
   }
 
   private clearLocalSession(): void {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    this.currentUserSubject.next(null);
-    this.clearSessionCaches();
+    this.session.clear();
+    this.forgetSession();
   }
 
   /** Las cachés en memoria (60 s) son de la cuenta que las pidió. Sin vaciarlas,

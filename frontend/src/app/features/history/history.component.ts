@@ -21,6 +21,7 @@ import { VehicleService } from '../../core/services/vehicle.service';
 import { BottomNavComponent } from '../../shared/bottom-nav/bottom-nav.component';
 import { ArgNumberPipe } from '../../shared/pipes/arg-number.pipe';
 import { BackButtonComponent } from '../../shared/back-button/back-button.component';
+import { isoDaysAgo, parseDate } from '../../core/utils/dates';
 import { formatKm, formatMoney } from '../../core/utils/format-args';
 import {
   createFlashHighlight,
@@ -30,6 +31,7 @@ import {
   recordViewSegments,
   recordViewToOpen,
   resolveHighlightKey,
+  WEEK_DAYS,
   type RecordView,
 } from '../../core/utils/records';
 
@@ -187,7 +189,7 @@ export class HistoryComponent implements OnInit, OnDestroy {
    * calcula una sola vez y se reutiliza mientras no cambien los datos de entrada.
    */
   readonly records = computed<HistoryRecord[]>(() => {
-    const cutoffStr = this.scope === 'week' ? this.sevenDaysAgo() : null;
+    const cutoffStr = this.scope === 'week' ? isoDaysAgo(WEEK_DAYS) : null;
     const canEditAny = this.currentUserRole() === 'owner' || this.currentUserRole() === 'admin';
     const currentUserId = this.currentUserId();
     const memberName = (userId: number) => this.memberNames().get(userId) ?? 'Usuario';
@@ -532,15 +534,9 @@ export class HistoryComponent implements OnInit, OnDestroy {
     );
   }
 
-  private sevenDaysAgo(): string {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString().slice(0, 10);
-  }
-
   /** Días transcurridos (float) desde una fecha ISO hasta hoy. */
   private daysSince(iso: string): number {
-    const t = new Date(iso).getTime();
+    const t = parseDate(iso).getTime();
     if (Number.isNaN(t)) return 0;
     return (Date.now() - t) / 86_400_000;
   }
