@@ -17,6 +17,7 @@ export class VehicleService {
   private baseUrl = `${environment.apiUrl}/vehicles`;
 
   private static readonly LAST_VEHICLE_KEY = 'kmsplit_last_vehicle';
+  private static readonly LAST_VEHICLE_GROUP_KEY = 'kmsplit_last_vehicle_group';
 
   /** Cache simple en memoria: id -> { vehicle, fetchedAt }. Evita requests
    *  repetidas del mismo vehículo entre pantallas de una misma sesión. */
@@ -103,17 +104,28 @@ export class VehicleService {
   }
 
   /** Último vehículo que el usuario estuvo viendo, para volver a él por defecto. */
-  setLastVehicleId(id: number): void {
+  setLastVehicle({ id, group }: Vehicle): void {
     localStorage.setItem(VehicleService.LAST_VEHICLE_KEY, String(id));
+    localStorage.setItem(VehicleService.LAST_VEHICLE_GROUP_KEY, String(group));
   }
 
   getLastVehicleId(): number | null {
-    const raw = localStorage.getItem(VehicleService.LAST_VEHICLE_KEY);
-    const value = raw === null ? NaN : Number(raw);
-    return Number.isInteger(value) && value > 0 ? value : null;
+    return this.savedId(VehicleService.LAST_VEHICLE_KEY);
+  }
+
+  /** El grupo del último vehículo. Null si se guardó con una versión anterior. */
+  getLastVehicleGroupId(): number | null {
+    return this.savedId(VehicleService.LAST_VEHICLE_GROUP_KEY);
   }
 
   clearLastVehicle(): void {
     localStorage.removeItem(VehicleService.LAST_VEHICLE_KEY);
+    localStorage.removeItem(VehicleService.LAST_VEHICLE_GROUP_KEY);
+  }
+
+  private savedId(key: string): number | null {
+    const raw = localStorage.getItem(key);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isInteger(value) && value > 0 ? value : null;
   }
 }

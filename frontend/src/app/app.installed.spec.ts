@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../environments/environment';
@@ -62,6 +62,9 @@ describe('App instalada en iPhone: "Mantener sesión iniciada" destildado', () =
     fixture.detectChanges();
   }
 
+  /** Espera lo que haga falta: la primera vez cada pantalla se carga aparte. */
+  const reaches = (path: string) =>
+    vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(path), 3000);
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
   const isLogout = (r: { url: string }) => r.url === `${authUrl}/logout/`;
   const isRefresh = (r: { url: string }) => r.url === `${authUrl}/refresh/`;
@@ -75,7 +78,7 @@ describe('App instalada en iPhone: "Mantener sesión iniciada" destildado', () =
       // sigue sin contestar
       const logout = http.expectOne(isLogout);
       expect(logout.request.withCredentials).toBe(true); // la cookie que hay que invalidar
-      expect(TestBed.inject(Router).url).toBe('/login');
+      await reaches('/login');
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(text()).toContain('Mantener sesión iniciada');
@@ -85,13 +88,32 @@ describe('App instalada en iPhone: "Mantener sesión iniciada" destildado', () =
     },
   );
 
+  it('con un último vehículo guardado no pide ni muestra nada de él', async () => {
+    localStorage.setItem(SESSION, 'una-sesion');
+    localStorage.setItem('kmsplit_active_group', '7');
+    localStorage.setItem('kmsplit_last_vehicle', '3');
+    localStorage.setItem('kmsplit_last_vehicle_group', '7');
+    const visited: string[] = [];
+    TestBed.inject(Router).events.subscribe((event) => {
+      if (event instanceof NavigationStart || event instanceof NavigationEnd) {
+        visited.push(event instanceof NavigationEnd ? event.urlAfterRedirects : event.url);
+      }
+    });
+    await open('/');
+
+    http.expectOne(isLogout);
+    http.verify();
+    await reaches('/login');
+    expect(visited).toEqual(['/', '/login']);
+  });
+
   it('sin conexión también muestra el login, y no insiste', async () => {
     localStorage.setItem(SESSION, 'una-sesion');
     await open('/');
     http.expectOne(isLogout).error(new ProgressEvent('error'));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(TestBed.inject(Router).url).toBe('/login');
+    await reaches('/login');
     http.verify();
   });
 
@@ -131,7 +153,7 @@ describe('App instalada en iPhone: "Mantener sesión iniciada" destildado', () =
       sessionStorage.setItem(ACCESS, access);
       await open('/vehiculo/3');
 
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/vehiculo/3'));
+      await reaches('/vehiculo/3');
       http.expectNone(isLogout);
       http.expectNone(isRefresh);
       expect(TestBed.inject(AuthService).accessToken).toBe(access);
@@ -163,7 +185,7 @@ describe('App instalada en iPhone: "Mantener sesión iniciada" destildado', () =
 
     it('si no había sesión: muestra el login sin pedidos', async () => {
       await open('/');
-      expect(TestBed.inject(Router).url).toBe('/login');
+      await reaches('/login');
       http.verify();
     });
   });
