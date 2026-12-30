@@ -7,6 +7,9 @@ import { Dashboard } from '../models/vehicle.model';
 import { SettlementService } from './settlement.service';
 import { VehicleService } from './vehicle.service';
 
+/** Aviso cuando la carga se borró, y con ella su liquidación. */
+export const SETTLEMENT_GONE = 'Esa liquidación ya no existe: se eliminó la carga.';
+
 /** Qué tiene que mostrar la pantalla después de tocar un tilde. */
 export interface MarkPaidResult {
   /** La liquidación como quedó, si el cambio se guardó. */
@@ -80,8 +83,7 @@ export class MarkPaidService {
   ): MarkPaidResult {
     const current = dashboard.settlements.find((s) => s.id === id);
     if (!current) {
-      const error = 'Esa liquidación ya no existe: se eliminó la carga.';
-      return { dashboard, error, gone: true };
+      return { dashboard, error: SETTLEMENT_GONE, gone: true };
     }
     if (changed) {
       const advice = paid ? 'y volvé a marcar el pago' : 'antes de desmarcar el pago';

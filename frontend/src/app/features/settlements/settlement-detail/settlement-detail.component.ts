@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -19,7 +21,7 @@ import { Settlement, SettlementDetail } from '../../../core/models/settlement.mo
 import { Dashboard } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
-import { MarkPaidService } from '../../../core/services/mark-paid.service';
+import { MarkPaidService, SETTLEMENT_GONE } from '../../../core/services/mark-paid.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { bringIntoView } from '../../../core/utils/bring-into-view';
 import { formatDate } from '../../../core/utils/dates';
@@ -74,6 +76,9 @@ export class SettlementDetailComponent implements OnInit {
   /** Aviso al tildar un pago: no reemplaza la liquidación. */
   paidError = signal<string | null>(null);
   private paidNotice = viewChild<ElementRef<HTMLElement>>('paidNotice');
+  /** Aviso al eliminar la carga: tampoco la reemplaza. */
+  deleteError = signal<string | null>(null);
+  private deleteNotice = viewChild<ElementRef<HTMLElement>>('deleteNotice');
   canManage = signal(false);
   canMarkPaid = signal(false);
   currentUserId = signal<number | null>(null);
@@ -145,6 +150,7 @@ export class SettlementDetailComponent implements OnInit {
   constructor() {
     // lo que se tocó puede estar bastante más abajo que el aviso
     effect(() => bringIntoView(this.paidNotice()));
+    effect(() => bringIntoView(this.deleteNotice()));
   }
 
   ngOnInit(): void {
@@ -235,27 +241,39 @@ export class SettlementDetailComponent implements OnInit {
     if (!detail || !canTogglePaid(detail)) return;
     this.markingPaidId.set(detailId);
     this.paidError.set(null);
+    this.deleteError.set(null);
     this.markPaid.mark(current, detail, paid).subscribe((result) => {
       // si ya se fue de esta pantalla, no lo lleva a otra
       if (this.destroyRef.destroyed) return;
       this.markingPaidId.set(null);
       if (result.gone) {
-        // no queda nada para mostrar acá: el aviso va en la lista, y "atrás" no
-        // vuelve a una liquidación que no existe. Va en info y no en state, que
-        // queda en el historial: el aviso se repetiría al recargar o al volver
-        this.router.navigate(['/vehiculo', this.vehicleId, 'resumen', 'pagos'], {
-          replaceUrl: true,
-          info: { notice: result.error },
-        });
+        this.leaveDeleted();
         return;
       }
       if (result.settlement) this.settlement.set(result.settlement);
-      if (result.dashboard) {
-        this.show(result.dashboard);
-        const load = result.dashboard.fuel_loads.find((f) => f.id === current.fuel_load);
-        if (load) this.fuelLoad.set(load);
-      }
+      if (result.dashboard) this.refresh(result.dashboard);
       this.paidError.set(result.error);
+    });
+  }
+
+  /** Muestra lo que se volvió a leer, o sale si la liquidación ya no está. */
+  private refresh(dashboard: Dashboard): void {
+    const settlement = this.show(dashboard);
+    if (!settlement) {
+      this.leaveDeleted();
+      return;
+    }
+    const load = dashboard.fuel_loads.find((f) => f.id === settlement.fuel_load);
+    if (load) this.fuelLoad.set(load);
+  }
+
+  /** La carga se borró y no queda nada para mostrar acá: el aviso va en la lista,
+   *  y "atrás" no vuelve a una liquidación que no existe. Va en info y no en
+   *  state, que queda en el historial: se repetiría al recargar o al volver. */
+  private leaveDeleted(): void {
+    this.router.navigate(['/vehiculo', this.vehicleId, 'resumen', 'pagos'], {
+      replaceUrl: true,
+      info: { notice: SETTLEMENT_GONE },
     });
   }
 
@@ -274,6 +292,7 @@ export class SettlementDetailComponent implements OnInit {
   confirmDelete(): void {
     const settlement = this.settlement();
     if (!settlement) return;
+    this.deleteError.set(null);
     this.deleteDialog.set(true);
   }
 
@@ -294,18 +313,45 @@ export class SettlementDetailComponent implements OnInit {
     this.deleting.set(true);
     this.fuelLoadService.delete(settlement.fuel_load).subscribe({
       next: () => {
-        this.deleting.set(false);
         // borramos una carga -> sus viajes/liquidaciones salen del dashboard
         this.vehicleService.invalidate(this.vehicleId);
+        if (this.destroyRef.destroyed) return;
+        this.deleting.set(false);
         this.router.navigate(this.backRoute());
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
+        this.vehicleService.invalidate(this.vehicleId);
+        if (this.destroyRef.destroyed) return;
         this.deleting.set(false);
         this.deleteDialog.set(false);
-        this.errorMessage.set(
-          'No se pudo eliminar la carga. Quizás dejó de ser la última carga del vehículo.',
+        if (error.status === 404) {
+          this.leaveDeleted();
+          return;
+        }
+        this.deleteError.set(
+          error.status === 403
+            ? 'No se pudo eliminar la carga. Quizás dejó de ser la última carga del vehículo.'
+            : 'No pudimos eliminar la carga. Probá de nuevo.',
         );
+        // con 401 la sesión venció: ya se está yendo al login
+        if (error.status !== 401) this.rereadAfterDelete(settlement);
       },
     });
+  }
+
+  /** Puede haberse perdido solo la respuesta, con la carga ya eliminada, o haber
+   *  una carga más nueva: ahí los botones no van más. */
+  private rereadAfterDelete(before: Settlement): void {
+    this.vehicleService
+      .dashboard(this.vehicleId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (dashboard) => {
+          // si mientras tanto tildó un pago, lo que se leyó puede ser anterior
+          if (this.settlement() === before) this.refresh(dashboard);
+        },
+        // queda el aviso y lo que ya estaba en pantalla
+        error: () => undefined,
+      });
   }
 }

@@ -71,6 +71,9 @@
             <button class="delete-btn" type="button" (click)="confirmDelete()">Eliminar</button>
           </div>
         }
+        @if (deleteError()) {
+          <p #deleteNotice class="field-error delete-error" role="alert">{{ deleteError() }}</p>
+        }
         <div class="status-line">
           <span class="status-badge" [class.paid]="unpaidNames().length === 0">
             {{ unpaidNames().length === 0 ? '✅ Pagado' : '⏳ Pendiente'
