@@ -55,6 +55,16 @@ export class SessionResumeService {
     );
   }
 
+  /** El último vehículo, para abrirlo sin consultar antes. Solo si es del grupo
+   *  activo: si después eligió otro grupo, no hay que sacarlo de ahí. Si dejó de
+   *  ser del usuario lo dice el dashboard, en la pantalla del vehículo. */
+  lastVehicleRoute(): string[] | null {
+    const groupId = this.vehicleService.getLastVehicleGroupId();
+    const lastId = this.vehicleService.getLastVehicleId();
+    if (lastId === null || groupId === null) return null;
+    return groupId === this.groupService.getActiveGroupId() ? ['/vehiculo', String(lastId)] : null;
+  }
+
   /** Ruta con lo que quedó guardado en el dispositivo, para cuando no se puede
    *  consultar el servidor. La pantalla del vehículo deja reintentar. */
   savedRoute(): string[] {

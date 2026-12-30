@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -32,6 +33,7 @@ export class App {
   constructor() {
     const auth = inject(AuthService);
     const notifications = inject(NotificationService);
+    const session = inject(SessionStore);
 
     // Se instancia al arrancar para capturar `beforeinstallprompt` aunque el
     // usuario todavía no haya entrado a Perfil (el evento se dispara una sola vez).
@@ -47,12 +49,20 @@ export class App {
       }
     });
 
-    inject(SessionStore)
-      .closedElsewhere$.pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        auth.forgetSession();
-        if (this.needsSession()) this.router.navigate(['/login'], { replaceUrl: true });
-      });
+    session.closedElsewhere$.pipe(takeUntilDestroyed()).subscribe(() => {
+      auth.forgetSession();
+      if (this.needsSession()) this.router.navigate(['/login'], { replaceUrl: true });
+    });
+
+    // Antes de la primera navegación: los guards ya no la encuentran y dejan el
+    // login, sin esperar la respuesta.
+    if (session.isLeftover() && !this.isGoogleReturn()) auth.logout().subscribe();
+  }
+
+  /** La vuelta del login con Google se abre en otra ventana, que tiene el
+   *  localStorage de la app pero su propio sessionStorage, siempre vacío. */
+  private isGoogleReturn(): boolean {
+    return inject(Location).path().startsWith('/google/auth');
   }
 
   /** La pantalla actual es de las que piden sesión (no el registro, por ejemplo). */

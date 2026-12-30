@@ -224,6 +224,33 @@ class TestGroupRoles:
         assert response.status_code == 403
 
 
+class TestOwnerCannotStepDown:
+    """El grupo siempre tiene un dueño: el rol cambia de manos solo cuando el
+    dueño lo abandona, que se lo pasa a otro integrante."""
+
+    @pytest.mark.parametrize(
+        "change", [{"role": "member"}, {"role": "admin"}, {"remove": True}], ids=str
+    )
+    @pytest.mark.parametrize("alone", [False, True], ids=["con_otros", "sin_nadie_mas"])
+    def test_the_owner_cannot_change_their_own_membership(self, family, change, alone):
+        group, owner = family["group"], family["owner"]
+        if alone:
+            group.members.exclude(user=owner).update(is_active=False)
+        code = group.invite_code
+
+        response = auth_client(owner).patch(
+            f"/api/groups/{group.id}/members/{owner.id}/", change, format="json"
+        )
+
+        assert response.status_code == 400
+        assert "Abandonar este grupo" in response.data["detail"]
+        membership = group.members.get(user=owner)
+        assert (membership.role, membership.is_active) == ("owner", True)
+        assert membership.removed_at is None
+        group.refresh_from_db()
+        assert group.invite_code == code
+
+
 class TestFuelLoadTriggersSettlement:
     def test_creating_fuel_load_via_api_creates_settlement(self, family, vehicle):
         Trip.objects.create(

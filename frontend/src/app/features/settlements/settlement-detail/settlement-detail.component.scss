@@ -150,6 +150,16 @@
   font-size: 13px;
 }
 
+.paid-error,
+.delete-error {
+  margin: 0 0 8px;
+  scroll-margin: 16px 0 96px;
+}
+
+.delete-error {
+  margin: 0;
+}
+
 /* Quien figura en la liquidación pero hoy no está en el grupo. */
 .former-member {
   font-weight: 400;
