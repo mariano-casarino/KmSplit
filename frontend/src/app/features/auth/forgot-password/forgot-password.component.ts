@@ -60,7 +60,7 @@ export class ForgotPasswordComponent {
       return;
     }
 
-    const email = this.emailForm.controls.email.value.trim().toLowerCase();
+    const email = this.emailForm.controls.email.value.trim();
     this.loading.set(true);
     this.errorMessage.set(null);
 

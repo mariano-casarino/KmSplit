@@ -20,6 +20,14 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["id", "name", "first_name", "last_name", "email", "password"]
+        # sin el control automático de repetidos, que distingue mayúsculas: lo
+        # hace validate_email
+        extra_kwargs = {"email": {"validators": []}}
+
+    def validate_email(self, value):
+        if User.objects.matching_email(value).exists():
+            raise serializers.ValidationError("Ya existe una cuenta con este email.")
+        return value
 
     def validate_password(self, value):
         # Django trae validadores por default (largo mínimo, no ser una

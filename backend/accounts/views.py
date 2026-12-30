@@ -262,7 +262,7 @@ class GoogleLoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        email = (info.get("email") or "").strip().lower()
+        email = (info.get("email") or "").strip()
         if not email:
             return Response(
                 {"detail": "La cuenta de Google no tiene email asociado."},
@@ -278,7 +278,18 @@ class GoogleLoginView(APIView):
         first_name = (info.get("given_name") or "").strip()
         last_name = (info.get("family_name") or "").strip()
 
-        user = User.objects.filter(email__iexact=email).first()
+        try:
+            user = User.objects.get_by_natural_key(email)
+        except User.DoesNotExist:
+            if User.objects.matching_email(email).exists():
+                # Más de una cuenta y ninguna coincide exacto: no se elige una
+                # al azar ni se crea otra.
+                return Response(
+                    {"detail": "No pudimos iniciar sesión con Google."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user = None
+
         if user is None:
             # Cuenta nueva creada desde Google (sin password: la clave que genera
             # Django es inutilizable, el acceso es vía Google).
@@ -469,7 +480,7 @@ class UserDetailView(APIView):
 def _get_latest_valid_reset(email):
     """Devuelve el PasswordReset vigente del usuario (si existe), o None."""
     try:
-        user = User.objects.get(email__iexact=email)
+        user = User.objects.get_by_natural_key(email)
     except User.DoesNotExist:
         return None
     try:
@@ -507,7 +518,7 @@ def _register_failed_reset_attempt(email):
 
     if attempts < settings.PASSWORD_RESET_MAX_ATTEMPTS:
         return False
-    PasswordReset.objects.filter(user__email__iexact=email, is_used=False).update(
+    PasswordReset.objects.filter(user__in=User.objects.matching_email(email), is_used=False).update(
         is_used=True, used_at=timezone.now()
     )
     return True
@@ -534,7 +545,7 @@ class PasswordResetRequestView(APIView):
     throttle_scope = "register"  # reutilizamos una tasa por email/h
 
     def post(self, request):
-        email = (request.data.get("email") or "").strip().lower()
+        email = (request.data.get("email") or "").strip()
 
         # con el email bloqueado no se emite otro código (si no, pedir uno
         # nuevo permitiría seguir probando); la respuesta es la de siempre
@@ -542,7 +553,7 @@ class PasswordResetRequestView(APIView):
             return Response({"detail": "Si el email existe, te enviamos un código."})
 
         try:
-            user = User.objects.get(email__iexact=email)
+            user = User.objects.get_by_natural_key(email)
         except User.DoesNotExist:
             # mimo: mismo mensaje de éxito, pero no se envía nada
             return Response({"detail": "Si el email existe, te enviamos un código."})
@@ -591,7 +602,7 @@ class PasswordResetVerifyView(APIView):
     throttle_scope = "password_reset_check"
 
     def post(self, request):
-        email = (request.data.get("email") or "").strip().lower()
+        email = (request.data.get("email") or "").strip()
         code = (request.data.get("code") or "").strip()
 
         if _reset_locked(email):
@@ -623,7 +634,7 @@ class PasswordResetConfirmView(APIView):
     throttle_scope = "password_reset_check"
 
     def post(self, request):
-        email = (request.data.get("email") or "").strip().lower()
+        email = (request.data.get("email") or "").strip()
         code = (request.data.get("code") or "").strip()
         new_password = request.data.get("new_password")
         confirm_password = request.data.get("confirm_password")

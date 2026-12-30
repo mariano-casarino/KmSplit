@@ -3,6 +3,7 @@ import secrets
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -15,8 +16,28 @@ class PasswordResetManager(models.Manager):
 
 class UserManager(BaseUserManager):
     """
-    Manager custom porque no usamos 'username': el login es por email.
+    Manager custom porque no usamos 'username': el login es por email, sin
+    distinguir mayúsculas.
     """
+
+    @classmethod
+    def normalize_email(cls, email):
+        return super().normalize_email(email).lower()
+
+    def matching_email(self, email):
+        """Las cuentas de ese email, con cualquier combinación de mayúsculas. Más
+        de una solo puede haber entre las anteriores a guardarlo en minúsculas."""
+        return self.alias(lower_email=Lower("email")).filter(lower_email=email.lower())
+
+    def get_by_natural_key(self, email):
+        """La cuenta de ese email: es la búsqueda del login de Django. Si hay más
+        de una, solo la que coincide exacto; si ninguna, como si no existiera."""
+        accounts = list(self.matching_email(email))
+        if len(accounts) > 1:
+            accounts = [account for account in accounts if account.email == email]
+        if not accounts:
+            raise self.model.DoesNotExist
+        return accounts[0]
 
     def create_user(self, email, name, password=None, **extra_fields):
         if not email:
