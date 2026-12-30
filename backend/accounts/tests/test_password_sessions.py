@@ -11,14 +11,11 @@ from rest_framework.test import APIClient
 
 import accounts.views as accounts_views
 
+from .device import COOKIE, NEW_PASSWORD, OLD_PASSWORD, WEEK, Device
+
 User = get_user_model()
 
 pytestmark = pytest.mark.django_db
-
-OLD_PASSWORD = "testpass123"
-NEW_PASSWORD = "NewPass99!x"
-COOKIE = "kmsplit_refresh"
-WEEK = 7 * 24 * 60 * 60
 
 
 @pytest.fixture(autouse=True)
@@ -27,52 +24,6 @@ def clear_cache():
     cache.clear()
     yield
     cache.clear()
-
-
-class Device:
-    """Un navegador con su sesión: el access en memoria y la cookie en el client."""
-
-    def __init__(self, response, client):
-        assert response.status_code == 200, response.data
-        self.client = client
-        self.access = response.data["access"]
-        self.refresh = response.data["refresh"]
-
-    @classmethod
-    def login(cls, user, remember=True):
-        client = APIClient()
-        response = client.post(
-            "/api/auth/login/",
-            {"email": user.email, "password": OLD_PASSWORD, "remember": remember},
-            format="json",
-        )
-        return cls(response, client)
-
-    def me(self, access=None):
-        """Un pedido común, autenticado con el access."""
-        return APIClient().get(
-            "/api/auth/me/", HTTP_AUTHORIZATION=f"Bearer {access or self.access}"
-        )
-
-    def renew_with_cookie(self):
-        return self.client.post("/api/auth/refresh/")
-
-    def renew_with_body(self, refresh=None):
-        """Como la app instalada en iPhone, donde la cookie puede faltar."""
-        return APIClient().post("/api/auth/refresh/", {"refresh": refresh or self.refresh})
-
-    def change_password(self, current=OLD_PASSWORD, **extra):
-        return self.client.post(
-            "/api/auth/change-password/",
-            {
-                "current_password": current,
-                "new_password": NEW_PASSWORD,
-                "confirm_password": NEW_PASSWORD,
-                **extra,
-            },
-            format="json",
-            HTTP_AUTHORIZATION=f"Bearer {self.access}",
-        )
 
 
 def reset_password(client, user):
@@ -157,25 +108,22 @@ class TestCambioDeContrasenaRespetaMantenerSesion:
         # y la elección sigue en las renovaciones que vienen
         assert phone.renew_with_cookie().cookies[COOKIE]["max-age"] == max_age
 
-    @pytest.mark.parametrize(("remember", "max_age"), [(True, WEEK), (False, "")])
-    def test_sin_cookie_usa_el_refresh_del_body(self, test_user, remember, max_age):
-        phone = Device.login(test_user, remember=remember)
-        saved = phone.client.cookies[COOKIE].value
+    def test_sin_cookie_usa_el_refresh_del_body(self, test_user):
+        phone = Device.login(test_user, remember=True)
         phone.client.cookies.clear()
 
-        response = phone.change_password(refresh=saved)
+        response = phone.change_password(refresh=phone.refresh)
 
-        assert response.cookies[COOKIE]["max-age"] == max_age
+        assert response.cookies[COOKIE]["max-age"] == WEEK
 
     def test_el_refresh_del_body_puede_estar_ya_renovado(self, test_user):
         """Si el access venció, el frontend renueva y repite el mismo pedido,
         con el refresh de antes en el body."""
         phone = Device.login(test_user, remember=True)
-        saved = phone.client.cookies[COOKIE].value
         phone.access = phone.renew_with_cookie().data["access"]
         phone.client.cookies.clear()
 
-        response = phone.change_password(refresh=saved)
+        response = phone.change_password(refresh=phone.refresh)
 
         assert response.cookies[COOKIE]["max-age"] == WEEK
 

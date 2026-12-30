@@ -15,6 +15,7 @@ const ACCESS = 'kmsplit_access_token';
 const REFRESH = 'kmsplit_refresh_token';
 const ACTIVE_GROUP = 'kmsplit_active_group';
 const LAST_VEHICLE = 'kmsplit_last_vehicle';
+const SESSION = 'kmsplit_session';
 
 type Reply = { body?: object; status?: number; pending?: boolean };
 
@@ -50,7 +51,10 @@ describe('Rutas de entrada ("/", "/login" y las que no existen)', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
   /** Abre `path` y contesta los pedidos según `replies` hasta que no pasa nada
    *  más. Lo que no está en `replies` falla como sin conexión. */
@@ -157,6 +161,43 @@ describe('Rutas de entrada ("/", "/login" y las que no existen)', () => {
       expect(requests).toEqual(['/groups/', '/auth/refresh/', '/auth/logout/']);
       expect(localStorage.getItem(ACCESS)).toBeNull();
       expect(localStorage.getItem(REFRESH)).toBeNull();
+    });
+  });
+
+  describe('pestaña nueva con la sesión destildada: solo está la cookie', () => {
+    const VEHICLES = {
+      '/groups/': { body: [{ id: 7, name: 'Familia', members: [] }] },
+      '/vehicles/': { body: [{ id: 3, group: 7, name: 'Gol' }] },
+    };
+
+    beforeEach(() => {
+      localStorage.setItem(SESSION, 'una-sesion');
+      localStorage.setItem(ACTIVE_GROUP, '7');
+      localStorage.setItem(LAST_VEHICLE, '3');
+    });
+
+    it.each(ENTRIES)('%s renueva primero y va al último vehículo', async (path) => {
+      await open(path, { '/auth/refresh/': { body: { access: jwt(7200) } }, ...VEHICLES });
+
+      expect(screens).toEqual(['/vehiculo/3']);
+      expect(requests.slice(0, 3)).toEqual(['/auth/refresh/', '/groups/', '/vehicles/']);
+      expect(requests.filter((url) => url === '/auth/refresh/')).toHaveLength(1);
+      expect(localStorage.getItem(ACCESS)).toBeNull();
+    });
+
+    it('si la cookie ya no está (se cerró el navegador), termina en el login', async () => {
+      await open('/', { '/auth/refresh/': { status: 401 }, '/auth/logout/': {} });
+
+      expect(screens).toEqual(['/login']);
+      expect(requests).toEqual(['/auth/refresh/', '/auth/logout/']);
+      expect(localStorage.getItem(SESSION)).toBeNull();
+    });
+
+    it('si no se puede renovar por otra cosa, muestra el último vehículo', async () => {
+      await open('/', { '/auth/refresh/': { status: 500 } });
+
+      expect(screens).toEqual(['/vehiculo/3']);
+      expect(localStorage.getItem(SESSION)).toBe('una-sesion');
     });
   });
 

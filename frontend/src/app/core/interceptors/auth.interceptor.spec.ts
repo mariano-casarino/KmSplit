@@ -58,7 +58,7 @@ describe('authInterceptor: solo un 401 del refresh cierra la sesión', () => {
     http.get(`${api}/groups/`).subscribe((b) => (body = b));
 
     backend.expectOne(`${api}/groups/`).flush({}, { status: 401, statusText: 'Unauthorized' });
-    backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: '' });
+    backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: 'r2' });
     const retry = backend.expectOne(`${api}/groups/`);
     expect(retry.request.headers.get('Authorization')).toBe('Bearer token-nuevo');
     retry.flush([]);
@@ -85,7 +85,7 @@ describe('authInterceptor: solo un 401 del refresh cierra la sesión', () => {
     http.post(`${api}/trips/`, {}).subscribe({ error: (e) => errors.push(e.status) });
 
     backend.expectOne(`${api}/trips/`).flush({}, UNAUTHORIZED);
-    backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: '' });
+    backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: 'r2' });
     backend
       .expectOne(`${api}/trips/`)
       .flush({ end_km: ['Revisá el km.'] }, { status: 400, statusText: 'Bad Request' });
@@ -101,7 +101,7 @@ describe('authInterceptor: solo un 401 del refresh cierra la sesión', () => {
     http.get(`${api}/groups/`).subscribe({ error: (e) => errors.push(e.status) });
 
     backend.expectOne(`${api}/groups/`).flush({}, UNAUTHORIZED);
-    backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: '' });
+    backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: 'r2' });
     backend.expectOne(`${api}/groups/`).flush({}, UNAUTHORIZED);
 
     expect(errors).toEqual([401]);
@@ -192,7 +192,7 @@ describe('authInterceptor: solo un 401 del refresh cierra la sesión', () => {
 
     it('si el nuevo tampoco sirve, ahí sí renueva', () => {
       backend.expectOne(`${api}/groups/`).flush({}, UNAUTHORIZED);
-      backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: '' });
+      backend.expectOne(`${api}/auth/refresh/`).flush({ access: 'token-nuevo', refresh: 'r2' });
 
       const retry = backend.expectOne(`${api}/groups/`);
       expect(retry.request.headers.get('Authorization')).toBe('Bearer token-nuevo');

@@ -39,8 +39,9 @@ export const authGuard: CanActivateFn = () => {
   return auth.refresh().pipe(
     map(() => true),
     catchError((error: unknown) => {
-      if (!isSessionRejected(error)) return of(true);
-      auth.logout().subscribe();
+      if (isSessionRejected(error)) auth.logout().subscribe();
+      // Puede haberla cerrado otra pestaña mientras se renovaba.
+      else if (auth.isAuthenticated()) return of(true);
       router.navigate(['/login']);
       return of(false);
     }),

@@ -53,6 +53,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const sentToken = auth.accessToken;
 
+  // Pestaña nueva con la sesión destildada: el access se pide con la cookie.
+  if (!sentToken && auth.isAuthenticated()) return renewAndSend();
+
   return send(sentToken).pipe(
     catchError((error: HttpErrorResponse) => {
       if (error.status !== 401) return throwError(() => error);

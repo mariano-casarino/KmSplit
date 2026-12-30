@@ -74,9 +74,10 @@ export class NotificationService implements OnDestroy {
   refreshUnread(vehicleId?: number | null): void {
     const params: Record<string, string> = {};
     if (vehicleId) params['vehicle'] = String(vehicleId);
-    this.http
-      .get<any>(`${this.baseUrl}unread_count/`, { params })
-      .subscribe({ next: (res) => this.unreadCountSubject.next(Number(res?.count ?? 0)) });
+    this.http.get<any>(`${this.baseUrl}unread_count/`, { params }).subscribe({
+      next: (res) => this.unreadCountSubject.next(Number(res?.count ?? 0)),
+      error: () => undefined,
+    });
   }
 
   /** Trae una porción de la lista (la más reciente primero). Se usa tanto

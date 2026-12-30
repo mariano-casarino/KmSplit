@@ -1,11 +1,13 @@
 import { Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, take } from 'rxjs';
 
+import { authGuard } from './core/guards/auth.guard';
 import { AuthService } from './core/services/auth.service';
 import { InstallService } from './core/services/install.service';
 import { NotificationService } from './core/services/notification.service';
+import { SessionStore } from './core/services/session-store.service';
 
 @Component({
   selector: 'app-root',
@@ -14,10 +16,12 @@ import { NotificationService } from './core/services/notification.service';
   styleUrl: './app.scss',
 })
 export class App {
+  private router = inject(Router);
+
   /** Todavía no hay ninguna pantalla: los guards pueden estar consultando el
    *  servidor, y sin un aviso quedaría todo en blanco. */
   readonly opening = toSignal(
-    inject(Router).events.pipe(
+    this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       take(1),
       map(() => false),
@@ -42,5 +46,19 @@ export class App {
         notifications.stopPolling();
       }
     });
+
+    inject(SessionStore)
+      .closedElsewhere$.pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        auth.forgetSession();
+        if (this.needsSession()) this.router.navigate(['/login'], { replaceUrl: true });
+      });
+  }
+
+  /** La pantalla actual es de las que piden sesión (no el registro, por ejemplo). */
+  private needsSession(): boolean {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    return !!route.routeConfig?.canActivate?.includes(authGuard);
   }
 }
