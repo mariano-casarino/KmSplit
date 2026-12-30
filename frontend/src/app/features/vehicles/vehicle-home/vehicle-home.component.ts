@@ -3,11 +3,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -16,6 +18,7 @@ import { Settlement } from '../../../core/models/settlement.model';
 import { Vehicle } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { GroupService } from '../../../core/services/group.service';
+import { SessionResumeService } from '../../../core/services/session-resume.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { pendingAmount } from '../../../core/utils/payments';
 import { BottomNavComponent } from '../../../shared/bottom-nav/bottom-nav.component';
@@ -46,6 +49,8 @@ export class VehicleHomeComponent implements OnInit {
   private vehicleService = inject(VehicleService);
   private groupService = inject(GroupService);
   private auth = inject(AuthService);
+  private sessionResume = inject(SessionResumeService);
+  private destroyRef = inject(DestroyRef);
 
   vehicleId = Number(this.route.snapshot.paramMap.get('id'));
 
@@ -96,7 +101,7 @@ export class VehicleHomeComponent implements OnInit {
       next: ({ user, dashboard }) => {
         const { vehicle, group, settlements } = dashboard;
         if (user) this.currentUserId.set(user.id);
-        this.vehicleService.setLastVehicleId(vehicle.id);
+        this.vehicleService.setLastVehicle(vehicle);
         this.groupService.setActiveGroupId(vehicle.group);
         this.vehicle.set(vehicle);
         this.group.set(group);
@@ -111,14 +116,22 @@ export class VehicleHomeComponent implements OnInit {
   }
 
   /** El vehículo ya no es del usuario (salió del grupo, lo archivaron o lo
-   *  borraron): reintentar no sirve. Se descarta como "último vehículo" y se
-   *  vuelve al inicio, sin dejar esta pantalla en el historial. */
+   *  borraron): reintentar no sirve. Se vuelve al inicio, sin dejar esta pantalla
+   *  en el historial. Si era el último vehículo se descarta, y como la app se abre
+   *  directo en él, recién acá se consulta a qué grupo y pantalla ir. */
   private leaveMissingVehicle(): void {
-    if (this.vehicleService.getLastVehicleId() === this.vehicleId) {
-      this.vehicleService.clearLastVehicle();
-    }
+    const wasLast = this.vehicleService.getLastVehicleId() === this.vehicleId;
     this.vehicleService.invalidate(this.vehicleId);
-    this.router.navigate(['/vehiculos'], { replaceUrl: true });
+    this.groupService.invalidate();
+    if (wasLast) this.vehicleService.clearLastVehicle();
+
+    const list = ['/vehiculos'];
+    const route = wasLast
+      ? this.sessionResume.resumeRoute().pipe(catchError(() => of(list)))
+      : of(list);
+    route
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((commands) => this.router.navigate(commands, { replaceUrl: true }));
   }
 
   // Si tras reintentar la vista del vehículo no carga (éxito el típico fallo

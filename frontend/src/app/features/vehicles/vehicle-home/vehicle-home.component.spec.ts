@@ -59,12 +59,41 @@ describe('VehicleHomeComponent: vehículo que ya no es del usuario', () => {
     return fixture;
   }
 
+  const listRequest = (list: string) => http.expectOne((r) => r.url.endsWith(`/${list}/`));
+
   it.each([404, 403])('con un %i descarta el último vehículo y vuelve al inicio', (status) => {
     const fixture = openWithDashboardStatus(status);
-
     expect(TestBed.inject(VehicleService).getLastVehicleId()).toBeNull();
+    listRequest('groups').flush([{ id: 8, name: 'Trabajo', members: [] }]);
+    listRequest('vehicles').flush([]);
+
     expect(navigate).toHaveBeenCalledWith(['/vehiculos'], { replaceUrl: true });
     expect(fixture.nativeElement.textContent).not.toContain('Reintentar');
+  });
+
+  it('si después no se puede consultar a dónde ir, vuelve al inicio igual', () => {
+    openWithDashboardStatus(404);
+    listRequest('groups').error(new ProgressEvent('error'));
+
+    expect(navigate).toHaveBeenCalledWith(['/vehiculos'], { replaceUrl: true });
+  });
+
+  it('si no era el último vehículo, vuelve al inicio sin tocar el guardado', () => {
+    localStorage.setItem('kmsplit_last_vehicle', '3');
+    openWithDashboardStatus(404);
+
+    http.expectNone((r) => r.url.endsWith('/groups/'));
+    expect(TestBed.inject(VehicleService).getLastVehicleId()).toBe(3);
+    expect(navigate).toHaveBeenCalledWith(['/vehiculos'], { replaceUrl: true });
+  });
+
+  it('si ya se fue a otra pantalla, no lo mueve de ahí', () => {
+    const fixture = openWithDashboardStatus(404);
+    const groups = listRequest('groups');
+    fixture.destroy();
+
+    expect(groups.cancelled).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('un error de otro tipo sigue ofreciendo reintentar y no descarta nada', () => {

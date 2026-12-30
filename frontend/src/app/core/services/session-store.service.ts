@@ -2,6 +2,7 @@ import { DOCUMENT, Injectable, inject } from '@angular/core';
 import { Observable, filter, fromEvent, map, merge } from 'rxjs';
 
 import { AccessTokenResponse } from '../models/auth.model';
+import { isIosInstalledApp } from '../utils/ios-app';
 
 const ACCESS_TOKEN_KEY = 'kmsplit_access_token';
 const REFRESH_TOKEN_KEY = 'kmsplit_refresh_token';
@@ -14,7 +15,8 @@ const SESSION_KEY = 'kmsplit_session';
  *   los mismos para todas las pestañas. El refresh es el respaldo de la cookie
  *   para la PWA de iOS.
  * - Destildado: el access en sessionStorage, uno por pestaña. El refresh está
- *   solo en la cookie, que se va al cerrar el navegador.
+ *   solo en la cookie, que se va al cerrar el navegador. En la app instalada en
+ *   iPhone no se va: ver isLeftover.
  *
  * En los dos casos queda en localStorage una marca al azar, distinta en cada
  * inicio de sesión. No sirve para entrar: con ella una pestaña nueva sabe que
@@ -66,6 +68,19 @@ export class SessionStore {
   /** Hay una sesión, aunque esta pestaña todavía no tenga un access. */
   exists(): boolean {
     return !!this.accessToken || !!this.id;
+  }
+
+  /** Al abrir la app instalada en iPhone: quedó una sesión destildada de cuando se
+   *  cerró. iOS conserva la cookie, pero vacía el sessionStorage; por eso está la
+   *  marca y falta el access. Una recarga, en cambio, no lo vacía. */
+  isLeftover(): boolean {
+    return (
+      isIosInstalledApp() &&
+      !!this.id &&
+      !sessionStorage.getItem(ACCESS_TOKEN_KEY) &&
+      !localStorage.getItem(ACCESS_TOKEN_KEY) &&
+      !this.refreshToken
+    );
   }
 
   /** Guarda una sesión recién iniciada. */

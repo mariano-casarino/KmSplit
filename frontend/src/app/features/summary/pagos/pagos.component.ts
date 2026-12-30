@@ -2,10 +2,13 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -13,10 +16,11 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { FuelLoad } from '../../../core/models/fuel-load.model';
 import { GroupRole } from '../../../core/models/group.model';
 import { Settlement, SettlementDetail } from '../../../core/models/settlement.model';
+import { Dashboard } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
-import { FuelLoadService } from '../../../core/services/fuel-load.service';
-import { SettlementService } from '../../../core/services/settlement.service';
+import { SettlementActionsService } from '../../../core/services/settlement-actions.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { bringIntoView } from '../../../core/utils/bring-into-view';
 import { formatDate } from '../../../core/utils/dates';
 import { formatKm, formatMoney } from '../../../core/utils/format-args';
 import { activeMemberIds } from '../../../core/utils/members';
@@ -51,8 +55,7 @@ export class PagosComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private vehicleService = inject(VehicleService);
-  private settlementService = inject(SettlementService);
-  private fuelLoadService = inject(FuelLoadService);
+  private actions = inject(SettlementActionsService);
   private auth = inject(AuthService);
 
   vehicleId = Number(this.route.snapshot.paramMap.get('id'));
@@ -87,8 +90,16 @@ export class PagosComponent implements OnInit {
   deleteDialog = signal(false);
   /** Liquidación cuya carga se está por eliminar. */
   pendingDelete = signal<Settlement | null>(null);
-  /** Error de una acción puntual (borrar): no reemplaza el listado. */
-  actionError = signal<string | null>(null);
+  /** Aviso de una acción puntual (borrar): no reemplaza el listado. También el de
+   *  la liquidación que se abrió desde otra pantalla y ya no existe. */
+  actionError = signal<string | null>(
+    (this.router.currentNavigation()?.extras.info as { notice?: string } | undefined)?.notice ??
+      null,
+  );
+  private actionNotice = viewChild<ElementRef<HTMLElement>>('actionNotice');
+  /** Aviso al tildar un pago: va en esa liquidación, al lado de lo que se tocó. */
+  paidError = signal<{ settlementId: number; text: string } | null>(null);
+  private paidNotice = viewChild<ElementRef<HTMLElement>>('paidNotice');
   /** IDs de liquidaciones expandidas. La primera (última) arranca abierta. */
   expandedIds = signal<Set<number>>(new Set());
 
@@ -106,6 +117,12 @@ export class PagosComponent implements OnInit {
     return total;
   });
 
+  constructor() {
+    // lo que se tocó puede estar bastante más abajo que el aviso
+    effect(() => bringIntoView(this.actionNotice()));
+    effect(() => bringIntoView(this.paidNotice()));
+  }
+
   ngOnInit(): void {
     this.markDescSeen();
 
@@ -114,19 +131,10 @@ export class PagosComponent implements OnInit {
       dashboard: this.vehicleService.dashboard(this.vehicleId),
     }).subscribe({
       next: ({ user, dashboard }) => {
-        if (user) {
-          this.currentUserId.set(user.id);
-          const membership = dashboard.group?.members.find((m) => m.user === user.id);
-          this.currentUserRole.set(membership?.role ?? null);
-        }
-        this.activeMembers.set(activeMemberIds(dashboard.group));
-        const settlements = dashboard.settlements ?? [];
-        const fuelLoads: FuelLoad[] = dashboard.fuel_loads ?? [];
-        this.fuelLoadsById.set(new Map(fuelLoads.map((f) => [f.id, f])));
-        this.settlements.set(settlements);
-        if (settlements.length > 0) {
-          this.expandedIds.set(new Set([settlements[0].id]));
-        }
+        if (user) this.currentUserId.set(user.id);
+        this.show(dashboard);
+        const [latest] = this.settlements();
+        if (latest) this.expandedIds.set(new Set([latest.id]));
         this.loading.set(false);
       },
       error: () => {
@@ -134,6 +142,15 @@ export class PagosComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  private show(dashboard: Dashboard): void {
+    const membership = dashboard.group?.members.find((m) => m.user === this.currentUserId());
+    this.currentUserRole.set(membership?.role ?? null);
+    this.activeMembers.set(activeMemberIds(dashboard.group));
+    const fuelLoads: FuelLoad[] = dashboard.fuel_loads ?? [];
+    this.fuelLoadsById.set(new Map(fuelLoads.map((f) => [f.id, f])));
+    this.settlements.set(dashboard.settlements ?? []);
   }
 
   isExpanded(id: number): boolean {
@@ -256,34 +273,32 @@ export class PagosComponent implements OnInit {
     if (!s) return;
     this.deleting.set(true);
     this.actionError.set(null);
-    this.fuelLoadService.delete(s.fuel_load).subscribe({
-      next: () => {
+    this.actions.deleteLoad(s).subscribe(({ dashboard, error, gone }) => {
+      // después del primer aviso, la relectura solo actualiza la lista
+      if (this.deleting() || gone) {
         this.deleting.set(false);
         this.deleteDialog.set(false);
         this.pendingDelete.set(null);
-        // Quitamos la tarjeta sin salir de Cargas; el resto de las
-        // liquidaciones no cambia (sólo se puede borrar la última).
-        this.settlements.update((list) => list.filter((x) => x.id !== s.id));
-        this.fuelLoadsById.update((map) => {
-          const next = new Map(map);
-          next.delete(s.fuel_load);
-          return next;
-        });
-        this.expandedIds.update((set) => {
-          const next = new Set(set);
-          next.delete(s.id);
-          return next;
-        });
-        this.vehicleService.invalidate(this.vehicleId);
-      },
-      error: () => {
-        this.deleting.set(false);
-        this.deleteDialog.set(false);
-        this.pendingDelete.set(null);
-        this.actionError.set(
-          'No se pudo eliminar la carga. Quizás dejó de ser la última carga del vehículo.',
-        );
-      },
+        this.actionError.set(error);
+      }
+      if (dashboard) this.show(dashboard);
+      else if (gone || !error) this.removeCard(s);
+    });
+  }
+
+  /** Quita la tarjeta sin salir de Cargas; el resto de las liquidaciones no
+   *  cambia (sólo se puede borrar la última). */
+  private removeCard(s: Settlement): void {
+    this.settlements.update((list) => list.filter((x) => x.id !== s.id));
+    this.fuelLoadsById.update((map) => {
+      const next = new Map(map);
+      next.delete(s.fuel_load);
+      return next;
+    });
+    this.expandedIds.update((set) => {
+      const next = new Set(set);
+      next.delete(s.id);
+      return next;
     });
   }
 
@@ -302,18 +317,20 @@ export class PagosComponent implements OnInit {
   markDetailPaid(s: Settlement, detailId: number, paid: boolean): void {
     if (!this.canMarkPaid(s)) return;
     const detail = s.details?.find((d) => d.id === detailId);
-    if (detail && !canTogglePaid(detail)) return;
+    if (!detail || !canTogglePaid(detail)) return;
     this.markingPaidId.set(detailId);
-    this.settlementService.markDetailPaid(s.id, detailId, paid).subscribe({
-      next: (updated) => {
-        this.settlements.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
-        this.markingPaidId.set(null);
-        this.vehicleService.invalidate(this.vehicleId);
-      },
-      error: () => {
-        this.markingPaidId.set(null);
-        this.errorMessage.set('No pudimos marcar el pago.');
-      },
+    this.paidError.set(null);
+    this.actionError.set(null);
+    this.actions.markPaid(s, detail, paid).subscribe(({ settlement, dashboard, error, gone }) => {
+      this.markingPaidId.set(null);
+      if (settlement) {
+        this.settlements.update((list) =>
+          list.map((x) => (x.id === settlement.id ? settlement : x)),
+        );
+      }
+      if (dashboard) this.show(dashboard);
+      if (gone) this.actionError.set(error);
+      this.paidError.set(error && !gone ? { settlementId: s.id, text: error } : null);
     });
   }
 

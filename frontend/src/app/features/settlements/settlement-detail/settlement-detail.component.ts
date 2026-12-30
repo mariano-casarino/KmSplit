@@ -2,20 +2,29 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
 import { FuelLoad } from '../../../core/models/fuel-load.model';
 import { Settlement, SettlementDetail } from '../../../core/models/settlement.model';
+import { Dashboard } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
-import { SettlementService } from '../../../core/services/settlement.service';
+import {
+  SETTLEMENT_GONE,
+  SettlementActionsService,
+} from '../../../core/services/settlement-actions.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { bringIntoView } from '../../../core/utils/bring-into-view';
 import { formatDate } from '../../../core/utils/dates';
 import { activeMemberIds } from '../../../core/utils/members';
 import { canTogglePaid, paymentNote, pendingAmount } from '../../../core/utils/payments';
@@ -42,10 +51,11 @@ import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-d
 export class SettlementDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private settlementService = inject(SettlementService);
+  private actions = inject(SettlementActionsService);
   private fuelLoadService = inject(FuelLoadService);
   private vehicleService = inject(VehicleService);
   private auth = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
 
   vehicleId = Number(this.route.snapshot.paramMap.get('id'));
   settlementId = Number(this.route.snapshot.paramMap.get('settlementId'));
@@ -64,6 +74,12 @@ export class SettlementDetailComponent implements OnInit {
   fuelLoad = signal<FuelLoad | null>(null);
   loading = signal(true);
   errorMessage = signal<string | null>(null);
+  /** Aviso al tildar un pago: no reemplaza la liquidación. */
+  paidError = signal<string | null>(null);
+  private paidNotice = viewChild<ElementRef<HTMLElement>>('paidNotice');
+  /** Aviso al eliminar la carga: tampoco la reemplaza. */
+  deleteError = signal<string | null>(null);
+  private deleteNotice = viewChild<ElementRef<HTMLElement>>('deleteNotice');
   canManage = signal(false);
   canMarkPaid = signal(false);
   currentUserId = signal<number | null>(null);
@@ -132,6 +148,12 @@ export class SettlementDetailComponent implements OnInit {
       .map((d) => d.user_name);
   });
 
+  constructor() {
+    // lo que se tocó puede estar bastante más abajo que el aviso
+    effect(() => bringIntoView(this.paidNotice()));
+    effect(() => bringIntoView(this.deleteNotice()));
+  }
+
   ngOnInit(): void {
     // dashboard() trae vehicle + group + todos los settlements (con detalles)
     // en 1 sola request; extraemos el que corresponde a esta URL. fetchMe es
@@ -142,18 +164,14 @@ export class SettlementDetailComponent implements OnInit {
       dashboard: this.vehicleService.dashboard(this.vehicleId),
     }).subscribe({
       next: ({ user, dashboard }) => {
-        const { vehicle, group, settlements } = dashboard;
-        const settlement = settlements.find((s) => s.id === this.settlementId);
+        if (user) this.currentUserId.set(user.id);
+        const settlement = this.show(dashboard);
 
         if (!settlement) {
           this.errorMessage.set('No pudimos cargar esta liquidación.');
           this.loading.set(false);
           return;
         }
-
-        this.settlement.set(settlement);
-        this.activeMembers.set(activeMemberIds(group));
-        if (user) this.currentUserId.set(user.id);
 
         this.fuelLoadService
           .get(settlement.fuel_load)
@@ -167,13 +185,6 @@ export class SettlementDetailComponent implements OnInit {
             },
           });
 
-        const membership = user ? group.members.find((m) => m.user === user.id) : undefined;
-        // Editar/eliminar una liquidación solo aplica si es la última del
-        // vehículo: si hay otra más reciente, el backend no la deja borrar.
-        const isLastSettlement = !settlements.some((s) => s.id > settlement.id);
-        this.canManage.set(
-          (membership?.role === 'owner' || membership?.role === 'admin') && isLastSettlement,
-        );
         if (!user) {
           this.loading.set(false);
           return;
@@ -203,6 +214,23 @@ export class SettlementDetailComponent implements OnInit {
     });
   }
 
+  /** Muestra la liquidación como está en ese dashboard, o devuelve null si no está. */
+  private show({ group, settlements }: Dashboard): Settlement | null {
+    const settlement = settlements.find((s) => s.id === this.settlementId);
+    if (!settlement) return null;
+
+    this.settlement.set(settlement);
+    this.activeMembers.set(activeMemberIds(group));
+    const membership = group.members.find((m) => m.user === this.currentUserId());
+    // Editar/eliminar una liquidación solo aplica si es la última del
+    // vehículo: si hay otra más reciente, el backend no la deja borrar.
+    const isLastSettlement = !settlements.some((s) => s.id > settlement.id);
+    this.canManage.set(
+      (membership?.role === 'owner' || membership?.role === 'admin') && isLastSettlement,
+    );
+    return settlement;
+  }
+
   toggleStatus(): void {
     // Ya no se usa desde la UI
   }
@@ -211,18 +239,38 @@ export class SettlementDetailComponent implements OnInit {
     const current = this.settlement();
     if (!current || !this.canMarkPaid()) return;
     const detail = current.details.find((d) => d.id === detailId);
-    if (detail && !canTogglePaid(detail)) return;
+    if (!detail || !canTogglePaid(detail)) return;
     this.markingPaidId.set(detailId);
-    this.settlementService.markDetailPaid(current.id, detailId, paid).subscribe({
-      next: (updated) => {
-        this.settlement.set(updated);
-        this.markingPaidId.set(null);
-        this.vehicleService.invalidate(this.vehicleId);
-      },
-      error: () => {
-        this.markingPaidId.set(null);
-        this.errorMessage.set('No pudimos marcar el pago.');
-      },
+    this.paidError.set(null);
+    this.deleteError.set(null);
+    this.actions.markPaid(current, detail, paid).subscribe((result) => {
+      // si ya se fue de esta pantalla, no lo lleva a otra
+      if (this.destroyRef.destroyed) return;
+      this.markingPaidId.set(null);
+      if (result.gone) {
+        this.leaveDeleted();
+        return;
+      }
+      if (result.settlement) this.settlement.set(result.settlement);
+      if (result.dashboard) this.refresh(result.dashboard);
+      this.paidError.set(result.error);
+    });
+  }
+
+  /** Muestra lo que se volvió a leer. */
+  private refresh(dashboard: Dashboard): void {
+    const settlement = this.show(dashboard);
+    const load = dashboard.fuel_loads.find((f) => f.id === settlement?.fuel_load);
+    if (load) this.fuelLoad.set(load);
+  }
+
+  /** La carga se borró y no queda nada para mostrar acá: el aviso va en la lista,
+   *  y "atrás" no vuelve a una liquidación que no existe. Va en info y no en
+   *  state, que queda en el historial: se repetiría al recargar o al volver. */
+  private leaveDeleted(): void {
+    this.router.navigate(['/vehiculo', this.vehicleId, 'resumen', 'pagos'], {
+      replaceUrl: true,
+      info: { notice: SETTLEMENT_GONE },
     });
   }
 
@@ -241,6 +289,7 @@ export class SettlementDetailComponent implements OnInit {
   confirmDelete(): void {
     const settlement = this.settlement();
     if (!settlement) return;
+    this.deleteError.set(null);
     this.deleteDialog.set(true);
   }
 
@@ -259,20 +308,23 @@ export class SettlementDetailComponent implements OnInit {
     const settlement = this.settlement();
     if (!settlement) return;
     this.deleting.set(true);
-    this.fuelLoadService.delete(settlement.fuel_load).subscribe({
-      next: () => {
+    this.actions.deleteLoad(settlement).subscribe(({ dashboard, error, gone }) => {
+      if (this.destroyRef.destroyed) return;
+      if (gone) {
+        this.leaveDeleted();
+        return;
+      }
+      // después del primer aviso, la relectura solo actualiza la pantalla
+      if (this.deleting()) {
         this.deleting.set(false);
-        // borramos una carga -> sus viajes/liquidaciones salen del dashboard
-        this.vehicleService.invalidate(this.vehicleId);
-        this.router.navigate(this.backRoute());
-      },
-      error: () => {
-        this.deleting.set(false);
+        if (!error) {
+          this.router.navigate(this.backRoute());
+          return;
+        }
         this.deleteDialog.set(false);
-        this.errorMessage.set(
-          'No se pudo eliminar la carga. Quizás dejó de ser la última carga del vehículo.',
-        );
-      },
+        this.deleteError.set(error);
+      }
+      if (dashboard) this.refresh(dashboard);
     });
   }
 }

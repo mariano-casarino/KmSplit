@@ -15,6 +15,7 @@ const ACCESS = 'kmsplit_access_token';
 const REFRESH = 'kmsplit_refresh_token';
 const ACTIVE_GROUP = 'kmsplit_active_group';
 const LAST_VEHICLE = 'kmsplit_last_vehicle';
+const LAST_VEHICLE_GROUP = 'kmsplit_last_vehicle_group';
 const SESSION = 'kmsplit_session';
 
 type Reply = { body?: object; status?: number; pending?: boolean };
@@ -57,11 +58,20 @@ describe('Rutas de entrada ("/", "/login" y las que no existen)', () => {
   });
 
   /** Abre `path` y contesta los pedidos según `replies` hasta que no pasa nada
-   *  más. Lo que no está en `replies` falla como sin conexión. */
-  async function open(path: string, replies: Record<string, Reply> = {}): Promise<void> {
+   *  más (`quiet`: vueltas de 10 ms). Lo que no está en `replies` falla como sin
+   *  conexión. */
+  async function open(
+    path: string,
+    replies: Record<string, Reply> = {},
+    quiet = 15,
+  ): Promise<void> {
     void harness.navigateByUrl(path);
+    await answer(replies, quiet);
+  }
+
+  async function answer(replies: Record<string, Reply>, quiet = 15): Promise<void> {
     let quietTurns = 0;
-    while (quietTurns < 15) {
+    while (quietTurns < quiet) {
       await new Promise((resolve) => setTimeout(resolve, 10));
       const pending = http.match(() => true).filter((req) => !req.cancelled);
       quietTurns = pending.length || screens.length === 0 ? 0 : quietTurns + 1;
@@ -107,6 +117,127 @@ describe('Rutas de entrada ("/", "/login" y las que no existen)', () => {
     });
 
     expect(screens).toEqual(['/vehiculo/3']);
+  });
+
+  describe('con el último vehículo guardado, del grupo activo', () => {
+    const GROUP = { id: 7, name: 'Familia', members: [] };
+    const DASHBOARD = '/vehicles/3/dashboard/';
+    const OPENS = {
+      '/auth/me/': { body: { id: 1, name: 'Ana' } },
+      [DASHBOARD]: {
+        body: { vehicle: { id: 3, group: 7, name: 'Gol', current_km: 900 }, group: GROUP },
+      },
+    };
+    const RETRIES = 160; // los reintentos de la pantalla esperan hasta 1,4 s
+
+    const text = () => {
+      harness.detectChanges();
+      return harness.fixture.nativeElement.textContent as string;
+    };
+
+    beforeEach(() => {
+      saveSession();
+      localStorage.setItem(ACTIVE_GROUP, '7');
+      localStorage.setItem(LAST_VEHICLE, '3');
+      localStorage.setItem(LAST_VEHICLE_GROUP, '7');
+    });
+
+    it.each(ENTRIES)('%s va directo a su pantalla, sin pedir grupos ni vehículos', async (path) => {
+      await open(path, OPENS);
+
+      expect(screens).toEqual(['/vehiculo/3']);
+      expect([...requests].sort()).toEqual(['/auth/me/', DASHBOARD]);
+      expect(text()).toContain('Gol');
+    });
+
+    it('con el access vencido lo renueva antes: nada llega a dar 401', async () => {
+      saveSession(-60);
+      await open('/', {
+        '/auth/refresh/': { body: { access: jwt(7200), refresh: 'r2' } },
+        ...OPENS,
+      });
+
+      expect(screens).toEqual(['/vehiculo/3']);
+      expect(requests[0]).toBe('/auth/refresh/');
+      expect(requests.slice(1).sort()).toEqual(['/auth/me/', DASHBOARD]);
+    });
+
+    it('si el servidor rechaza la sesión, termina en el login sin pedir el vehículo', async () => {
+      saveSession(-60);
+      await open('/', { '/auth/refresh/': { status: 401 }, '/auth/logout/': { pending: true } });
+
+      expect(screens).toEqual(['/login']);
+      expect(requests).toEqual(['/auth/refresh/', '/auth/logout/']);
+    });
+
+    describe.each([404, 403])('si el dashboard da %i, ya no es del usuario', (status) => {
+      it('lo descarta y va a donde diga el servidor, con un grupo que exista', async () => {
+        await open('/', {
+          ...OPENS,
+          [DASHBOARD]: { status },
+          '/groups/': { body: [{ id: 8, name: 'Trabajo', members: [] }] },
+          '/groups/8/': { body: { id: 8, name: 'Trabajo', members: [] } },
+          '/vehicles/': { body: [{ id: 5, group: 8, name: 'Corsa' }] },
+        });
+
+        expect(screens).toEqual(['/vehiculo/3', '/vehiculos']);
+        expect(localStorage.getItem(LAST_VEHICLE)).toBeNull();
+        expect(localStorage.getItem(LAST_VEHICLE_GROUP)).toBeNull();
+        expect(localStorage.getItem(ACTIVE_GROUP)).toBe('8');
+        expect(text()).toContain('Corsa');
+      });
+
+      it('si no le queda ningún grupo, va a crear uno', async () => {
+        await open('/', { ...OPENS, [DASHBOARD]: { status }, '/groups/': { body: [] } });
+        expect(screens).toEqual(['/vehiculo/3', '/grupos/nuevo']);
+      });
+    });
+
+    it.each([0, 500, 503])(
+      'si el dashboard falla con %i se queda ahí con "Reintentar"',
+      async (status) => {
+        const { [DASHBOARD]: works, ...rest } = OPENS;
+        await open('/', status ? { ...rest, [DASHBOARD]: { status } } : rest, RETRIES);
+
+        expect(screens).toEqual(['/vehiculo/3']);
+        expect(text()).toContain('Reintentar');
+        expect(requests).not.toContain('/groups/');
+        expect(localStorage.getItem(LAST_VEHICLE)).toBe('3');
+        expect(localStorage.getItem(ACTIVE_GROUP)).toBe('7');
+
+        harness.fixture.nativeElement.querySelector('.load-error button').click();
+        await answer({ ...rest, [DASHBOARD]: works });
+        expect(text()).toContain('Gol');
+        expect(text()).not.toContain('Reintentar');
+      },
+    );
+
+    it('si después eligió otro grupo, no lo saca de ahí', async () => {
+      localStorage.setItem(ACTIVE_GROUP, '8');
+      await open('/', {
+        ...OPENS,
+        '/groups/': { body: [GROUP, { id: 8, name: 'Trabajo', members: [] }] },
+        '/groups/8/': { body: { id: 8, name: 'Trabajo', members: [] } },
+        '/vehicles/': { body: [{ id: 3, group: 7, name: 'Gol' }] },
+      });
+
+      expect(screens).toEqual(['/vehiculos']);
+      expect(localStorage.getItem(ACTIVE_GROUP)).toBe('8');
+      expect(requests).not.toContain(DASHBOARD);
+    });
+
+    it('si no se sabe de qué grupo es, consulta como antes y lo guarda para la próxima', async () => {
+      localStorage.removeItem(LAST_VEHICLE_GROUP);
+      await open('/', {
+        ...OPENS,
+        '/groups/': { body: [GROUP] },
+        '/vehicles/': { body: [{ id: 3, group: 7, name: 'Gol' }] },
+      });
+
+      expect(requests.slice(0, 2)).toEqual(['/groups/', '/vehicles/']);
+      expect(screens).toEqual(['/vehiculo/3']);
+      expect(localStorage.getItem(LAST_VEHICLE_GROUP)).toBe('7');
+    });
   });
 
   it('con sesión y sin grupos va a crear uno', async () => {

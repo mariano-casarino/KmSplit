@@ -1,5 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
+import { isIosInstalledApp } from '../utils/ios-app';
+
 /** Evento no estándar de Chromium para el prompt nativo de instalación PWA. */
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -54,7 +56,7 @@ export class InstallService {
     const byMedia =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(display-mode: standalone)').matches;
-    return byMedia || (navigator as unknown as { standalone?: boolean }).standalone === true;
+    return byMedia || isIosInstalledApp();
   }
 
   private detectIos(): boolean {

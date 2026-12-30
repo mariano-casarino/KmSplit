@@ -51,7 +51,7 @@
     </div>
 
     @if (actionError()) {
-      <p class="field-error action-error">{{ actionError() }}</p>
+      <p #actionNotice class="field-error action-error" role="alert">{{ actionError() }}</p>
     }
 
     @if (settlements().length === 0) {
@@ -149,6 +149,13 @@
                 </div>
 
                 <div class="section-title inner">Desglose por integrante</div>
+                @if (paidError(); as problem) {
+                  @if (problem.settlementId === s.id) {
+                    <p #paidNotice class="field-error action-error" role="alert">
+                      {{ problem.text }}
+                    </p>
+                  }
+                }
                 @if (splitNote(s); as note) {
                   <p class="muted split-note">{{ note }}</p>
                 }
