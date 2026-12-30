@@ -60,3 +60,8 @@ export interface AccessTokenResponse {
   /** Refresh token (respaldo en localStorage para iOS PWA que limpia cookies httpOnly). */
   refresh?: string;
 }
+
+/** Respuesta de POST /auth/change-password/: el aviso y la sesión renovada. */
+export interface ChangePasswordResponse extends AccessTokenResponse {
+  detail: string;
+}

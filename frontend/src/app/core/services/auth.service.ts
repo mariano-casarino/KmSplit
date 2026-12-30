@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import {
   AccessTokenResponse,
   ChangePasswordRequest,
+  ChangePasswordResponse,
   GoogleLoginRequest,
   LoginRequest,
   PasswordResetConfirmRequest,
@@ -81,9 +82,8 @@ export class AuthService {
 
   login(payload: LoginRequest): Observable<AccessTokenResponse> {
     return this.http.post<AccessTokenResponse>(`${this.baseUrl}/login/`, payload).pipe(
-      tap(({ access, refresh }) => {
-        localStorage.setItem(ACCESS_TOKEN_KEY, access);
-        if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+      tap((tokens) => {
+        this.saveTokens(tokens);
         this.clearSessionCaches();
       }),
     );
@@ -101,9 +101,8 @@ export class AuthService {
    */
   googleLogin(payload: GoogleLoginRequest): Observable<AccessTokenResponse> {
     return this.http.post<AccessTokenResponse>(`${this.baseUrl}/google/`, payload).pipe(
-      tap(({ access, refresh }) => {
-        localStorage.setItem(ACCESS_TOKEN_KEY, access);
-        if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+      tap((tokens) => {
+        this.saveTokens(tokens);
         this.clearSessionCaches();
       }),
     );
@@ -156,10 +155,7 @@ export class AuthService {
         .post<AccessTokenResponse>(`${this.baseUrl}/refresh/`, body)
         .pipe(
           retryTransient(3),
-          tap(({ access, refresh }) => {
-            localStorage.setItem(ACCESS_TOKEN_KEY, access);
-            if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
-          }),
+          tap((tokens) => this.saveTokens(tokens)),
           finalize(() => (this.refreshRequest = null)),
           shareReplay({ bufferSize: 1, refCount: true }),
         );
@@ -188,8 +184,12 @@ export class AuthService {
     return this.http.post<{ valid: boolean }>(`${this.baseUrl}/password-reset/verify/`, payload);
   }
 
+  /** El cambio cierra todas las sesiones de la cuenta: la que hubiera guardada
+   *  en este navegador también se borra. */
   confirmPasswordReset(payload: PasswordResetConfirmRequest): Observable<{ detail: string }> {
-    return this.http.post<{ detail: string }>(`${this.baseUrl}/password-reset/confirm/`, payload);
+    return this.http
+      .post<{ detail: string }>(`${this.baseUrl}/password-reset/confirm/`, payload)
+      .pipe(tap(() => this.clearLocalSession()));
   }
 
   /** PUT /auth/me/ — actualiza apodo (name) y apellido (last_name). El email
@@ -205,9 +205,22 @@ export class AuthService {
     );
   }
 
-  /** POST /auth/change-password/ — cambia la contraseña del usuario logueado. */
-  changePassword(payload: ChangePasswordRequest): Observable<{ detail: string }> {
-    return this.http.post<{ detail: string }>(`${this.baseUrl}/change-password/`, payload);
+  /** POST /auth/change-password/ — cambia la contraseña del usuario logueado.
+   *  El cambio cierra todas las sesiones de la cuenta; esta sigue con los tokens
+   *  nuevos que vienen en la respuesta. El refresh guardado viaja en el body por
+   *  si falta la cookie (iOS PWA): de ahí sale si la sesión se mantiene iniciada. */
+  changePassword(payload: ChangePasswordRequest): Observable<ChangePasswordResponse> {
+    const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
+    const body = stored ? { ...payload, refresh: stored } : payload;
+
+    return this.http
+      .post<ChangePasswordResponse>(`${this.baseUrl}/change-password/`, body)
+      .pipe(tap((tokens) => this.saveTokens(tokens)));
+  }
+
+  private saveTokens({ access, refresh }: AccessTokenResponse): void {
+    localStorage.setItem(ACCESS_TOKEN_KEY, access);
+    if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
   }
 
   private clearLocalSession(): void {

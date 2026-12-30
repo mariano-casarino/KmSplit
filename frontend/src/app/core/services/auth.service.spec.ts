@@ -137,7 +137,37 @@ describe('AuthService', () => {
       new_password: 'b',
       confirm_password: 'b',
     });
-    req.flush({ detail: 'Contraseña actualizada.' });
+    req.flush({ detail: 'Contraseña actualizada.', access: 'at2', refresh: 'rt2' });
+  });
+
+  it('changePassword() manda el refresh guardado y se queda con los tokens nuevos', () => {
+    localStorage.setItem(ACCESS, 'at');
+    localStorage.setItem(REFRESH, 'rt');
+    service
+      .changePassword({ current_password: 'a', new_password: 'b', confirm_password: 'b' })
+      .subscribe();
+
+    const req = http.expectOne(`${authUrl}/change-password/`);
+    expect(req.request.body.refresh).toBe('rt');
+    req.flush({ detail: 'Contraseña actualizada.', access: 'at2', refresh: 'rt2' });
+
+    expect(localStorage.getItem(ACCESS)).toBe('at2');
+    expect(localStorage.getItem(REFRESH)).toBe('rt2');
+  });
+
+  it('changePassword() rechazado deja la sesión como estaba', () => {
+    localStorage.setItem(ACCESS, 'at');
+    localStorage.setItem(REFRESH, 'rt');
+    service
+      .changePassword({ current_password: 'mal', new_password: 'b', confirm_password: 'b' })
+      .subscribe({ error: () => undefined });
+
+    http
+      .expectOne(`${authUrl}/change-password/`)
+      .flush({ current_password: ['mal'] }, { status: 400, statusText: 'Bad Request' });
+
+    expect(localStorage.getItem(ACCESS)).toBe('at');
+    expect(localStorage.getItem(REFRESH)).toBe('rt');
   });
 
   it('refresh() comparte la request entre llamadores paralelos y rota los tokens', () => {
@@ -221,6 +251,29 @@ describe('AuthService', () => {
       confirm_password: 'x',
     });
     req.flush({ detail: 'ok' });
+  });
+
+  it('confirmPasswordReset() borra la sesión guardada solo si se cambió la contraseña', () => {
+    const payload = {
+      email: 'ana@mail.com',
+      code: '1234',
+      new_password: 'x',
+      confirm_password: 'x',
+    };
+    localStorage.setItem(ACCESS, 'at');
+    localStorage.setItem(REFRESH, 'rt');
+
+    service.confirmPasswordReset(payload).subscribe({ error: () => undefined });
+    http
+      .expectOne(`${authUrl}/password-reset/confirm/`)
+      .flush({ detail: 'Código incorrecto.' }, { status: 400, statusText: 'Bad Request' });
+    expect(localStorage.getItem(ACCESS)).toBe('at');
+    expect(localStorage.getItem(REFRESH)).toBe('rt');
+
+    service.confirmPasswordReset(payload).subscribe();
+    http.expectOne(`${authUrl}/password-reset/confirm/`).flush({ detail: 'ok' });
+    expect(localStorage.getItem(ACCESS)).toBeNull();
+    expect(localStorage.getItem(REFRESH)).toBeNull();
   });
 
   it('isAccessTokenFresh(): sin token / vigente / vencido', () => {
