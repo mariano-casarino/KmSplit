@@ -295,7 +295,7 @@ describe('AuthService: dónde se guarda la sesión y qué pasa entre pestañas',
       });
     });
 
-    it('con navigator.locks y una red muy lenta, el orden se mantiene', async () => {
+    it('con navigator.locks y una red lenta, el orden se mantiene', async () => {
       fakeLocks();
       localStorage.setItem(SESSION, 'una-sesion');
       localStorage.setItem(REFRESH, 'rt');
@@ -306,7 +306,7 @@ describe('AuthService: dónde se guarda la sesión y qué pasa entre pestañas',
       auth.logout().subscribe();
       auth.login(credentials).subscribe();
 
-      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(9_000);
       const renewal = http.expectOne(`${authUrl}/refresh/`);
       http.expectNone(`${authUrl}/logout/`);
       http.expectNone(`${authUrl}/login/`);
@@ -333,6 +333,109 @@ describe('AuthService: dónde se guarda la sesión y qué pasa entre pestañas',
 
       expect(auth.isAuthenticated()).toBe(false);
       expect(localStorage.getItem(REFRESH)).toBeNull();
+    });
+  });
+
+  describe('con la red colgada: el que espera corta al que no responde', () => {
+    const session = { access: 'at', refresh: 'rt' };
+
+    beforeEach(() => vi.useFakeTimers());
+
+    /** Una pestaña con la sesión abierta y un refresh que no contesta. */
+    function openTabRenewing(): AuthService {
+      const auth = openTab();
+      login(auth, session);
+      auth.refresh().subscribe({ error: () => undefined });
+      return auth;
+    }
+
+    it('cerrar sesión le da 10 s al refresh, lo aborta y avisa al servidor', () => {
+      const auth = openTabRenewing();
+      const renewal = http.expectOne(`${authUrl}/refresh/`);
+      auth.logout().subscribe();
+
+      vi.advanceTimersByTime(9_900);
+      expect(renewal.cancelled).toBe(false);
+      http.expectNone(`${authUrl}/logout/`);
+
+      vi.advanceTimersByTime(200);
+      // abortado, no solo ignorado: su respuesta ya no puede tocar la cookie
+      expect(renewal.cancelled).toBe(true);
+      const logout = http.expectOne(`${authUrl}/logout/`);
+      expect(logout.request.body).toEqual({ refresh: 'rt' });
+      logout.flush({});
+      expect(auth.isAuthenticated()).toBe(false);
+    });
+
+    it('los 10 s corren desde que alguien espera, no desde que salió el refresh', () => {
+      const auth = openTabRenewing();
+      const renewal = http.expectOne(`${authUrl}/refresh/`);
+
+      vi.advanceTimersByTime(60_000);
+      expect(renewal.cancelled).toBe(false); // sin nadie esperando no hay tope
+      auth.logout().subscribe();
+      vi.advanceTimersByTime(9_900);
+      expect(renewal.cancelled).toBe(false);
+
+      renewal.flush({ access: 'at2', refresh: 'rt2' });
+      const logout = http.expectOne(`${authUrl}/logout/`);
+      expect(logout.request.body).toEqual({ refresh: 'rt2' });
+      logout.flush({});
+    });
+
+    it('un logout que no contesta se aborta a los 10 s', () => {
+      const auth = openTab();
+      login(auth, session);
+      let done = false;
+      auth.logout().subscribe({ complete: () => (done = true) });
+      const logout = http.expectOne(`${authUrl}/logout/`);
+
+      vi.advanceTimersByTime(9_900);
+      expect(logout.cancelled).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(logout.cancelled).toBe(true);
+      expect(done).toBe(true);
+
+      // el login que viene después no espera nada
+      login(auth, { access: 'at-sofia', refresh: 'rt-sofia' });
+      expect(auth.accessToken).toBe('at-sofia');
+    });
+
+    it('sin que conteste ninguno, el login con otra cuenta igual tiene su turno', () => {
+      const auth = openTabRenewing();
+      const renewal = http.expectOne(`${authUrl}/refresh/`);
+      auth.logout().subscribe();
+      auth.login({ email: 'sofia@mail.com', password: 'x' }).subscribe();
+
+      vi.advanceTimersByTime(10_100);
+      const logout = http.expectOne(`${authUrl}/logout/`);
+      http.expectNone(`${authUrl}/login/`);
+      vi.advanceTimersByTime(10_100);
+
+      expect(renewal.cancelled).toBe(true);
+      expect(logout.cancelled).toBe(true);
+      http.expectOne(`${authUrl}/login/`).flush({ access: 'at-sofia', refresh: 'rt-sofia' });
+      expect(auth.accessToken).toBe('at-sofia');
+      expect(localStorage.getItem(REFRESH)).toBe('rt-sofia');
+    });
+
+    it('si la que no contesta es la renovación de otra pestaña, también se aborta', async () => {
+      fakeLocks();
+      localStorage.setItem(SESSION, 'una-sesion');
+      localStorage.setItem(REFRESH, 'rt');
+      const [one, two] = [openTab(), openTab()];
+      two.refresh().subscribe({ error: () => undefined });
+      await vi.advanceTimersByTimeAsync(0);
+      const renewal = http.expectOne(`${authUrl}/refresh/`);
+
+      one.logout().subscribe();
+      two.forgetSession(); // lo que hace app.ts al enterarse
+      await vi.advanceTimersByTimeAsync(9_900);
+      expect(renewal.cancelled).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+
+      expect(renewal.cancelled).toBe(true);
+      http.expectOne(`${authUrl}/logout/`).flush({});
     });
   });
 

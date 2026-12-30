@@ -1,10 +1,10 @@
 import { Injectable } from '@angular/core';
-import { Observable, defer } from 'rxjs';
+import { BehaviorSubject, Observable, defer, delay, first, map, takeUntil } from 'rxjs';
 
 const LOCK_NAME = 'kmsplit_session';
-/** Tope para esperar a otra pestaña: una congelada por el sistema (iOS) puede
- *  quedarse con el turno sin terminar nunca. */
-const MAX_WAIT_MS = 10_000;
+/** Tope para esperar a otro: con la red colgada, o en una pestaña congelada por el
+ *  sistema (iOS), un pedido puede no terminar nunca. */
+export const MAX_WAIT_MS = 10_000;
 
 type Release = () => void;
 
@@ -17,17 +17,24 @@ type Release = () => void;
  *   y entrar con otra cuenta, a que termine de cerrarse la anterior.
  * - Entre pestañas, con `navigator.locks`. Donde no está (Safari anterior a
  *   15.4, o http fuera de localhost) cada una va por su cuenta.
+ *
+ * Un pedido puede tardar lo que sea mientras nadie espere su turno. Desde que
+ * alguien espera tiene MAX_WAIT_MS, y ahí se aborta: con solo dejar de esperarlo,
+ * su respuesta podría llegar después de entrar con otra cuenta y pisar la cookie.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionTurns {
   private busy = false;
   private waiting: (() => void)[] = [];
 
+  /** Alguien espera que termine el turno en curso. */
+  private awaited = new BehaviorSubject(false);
+
   run<T>(work: () => Observable<T>): Observable<T> {
     return new Observable<T>((subscriber) => {
       // `add` libera el turno al terminar o, si ya no lo espera nadie, en el acto
       const start = () => {
-        if (!subscriber.closed) defer(work).subscribe(subscriber);
+        if (!subscriber.closed) defer(work).pipe(takeUntil(this.tooLong())).subscribe(subscriber);
       };
       this.waitInTab((release) => {
         subscriber.add(release);
@@ -42,17 +49,37 @@ export class SessionTurns {
     });
   }
 
+  /** La sesión se cerró en otra pestaña, que puede estar esperando lo que haya en
+   *  curso en esta. */
+  awaitedElsewhere(): void {
+    this.awaited.next(true);
+  }
+
+  /** Falla, y con eso aborta el pedido en curso, si alguien ya lo esperó de más. */
+  private tooLong(): Observable<never> {
+    return this.awaited.pipe(
+      first(Boolean),
+      delay(MAX_WAIT_MS),
+      map(() => {
+        throw new Error('El pedido no respondió a tiempo y otro esperaba su turno.');
+      }),
+    );
+  }
+
   /** Sin nadie adelante, `turn` corre en el acto. */
   private waitInTab(turn: (release: Release) => void): void {
-    const next = () =>
+    const next = () => {
+      this.awaited.next(this.waiting.length > 0);
       turn(() => {
         const following = this.waiting.shift();
         if (following) following();
         else this.busy = false;
       });
+    };
 
     if (this.busy) {
       this.waiting.push(next);
+      this.awaited.next(true);
     } else {
       this.busy = true;
       next();

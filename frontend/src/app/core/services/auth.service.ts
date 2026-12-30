@@ -10,6 +10,7 @@ import {
   switchMap,
   tap,
   throwError,
+  timeout,
 } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
@@ -29,7 +30,7 @@ import { User } from '../models/user.model';
 import { retryTransient } from '../../shared/utils/retry-transient.util';
 import { GroupService } from './group.service';
 import { SessionStore } from './session-store.service';
-import { SessionTurns } from './session-turns.service';
+import { MAX_WAIT_MS, SessionTurns } from './session-turns.service';
 import { TripService } from './trip.service';
 import { VehicleService } from './vehicle.service';
 
@@ -212,7 +213,8 @@ export class AuthService {
    *
    *  Al servidor se le avisa cuando termina la renovación que hubiera en vuelo,
    *  para invalidar el refresh que quede vigente. Viaja en el body por si falta
-   *  la cookie (iOS PWA). */
+   *  la cookie (iOS PWA). El aviso tiene un tope: sin él, uno que no contesta
+   *  trabaría el próximo inicio de sesión. */
   logout(): Observable<unknown> {
     const closing = { refresh: this.session.refreshToken };
     this.closing = closing;
@@ -222,7 +224,9 @@ export class AuthService {
       .run(() => {
         this.closing = null;
         const { refresh } = closing;
-        return this.http.post(`${this.baseUrl}/logout/`, refresh ? { refresh } : {});
+        return this.http
+          .post(`${this.baseUrl}/logout/`, refresh ? { refresh } : {})
+          .pipe(timeout(MAX_WAIT_MS));
       })
       .pipe(catchError(() => of(null)));
   }
@@ -230,6 +234,7 @@ export class AuthService {
   /** Otra pestaña cerró la sesión: esta suelta lo suyo, sin avisar al servidor
    *  ni tocar lo que haya guardado la otra. */
   forgetSession(): void {
+    this.turns.awaitedElsewhere();
     this.session.clearTab();
     this.currentUserSubject.next(null);
     this.clearSessionCaches();

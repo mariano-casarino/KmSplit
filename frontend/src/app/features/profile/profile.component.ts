@@ -256,13 +256,12 @@ export class ProfileComponent {
     this.pendingLogout.set(false);
   }
 
+  /** Va al login ya: la sesión se borra de este navegador al instante, y el aviso
+   *  al servidor sigue aunque se cierre esta pantalla. */
   confirmLogout(): void {
     this.loggingOut.set(true);
-    this.auth.logout().subscribe({
-      next: () => this.router.navigate(['/login']),
-      error: () => this.router.navigate(['/login']),
-      complete: () => this.loggingOut.set(false),
-    });
+    this.auth.logout().subscribe();
+    this.router.navigate(['/login']);
   }
 
   private apiError(err: { error?: Record<string, unknown> }): string {
