@@ -11,6 +11,29 @@ en el historial de Git.
 
 ## [Publicado]
 
+## [1.1.3] — 2026-12-30
+
+Sesiones más confiables y fechas en hora local.
+
+### Agregado
+
+- Dependabot propone cada semana las actualizaciones de dependencias.
+
+### Cambiado
+
+- **Abrir la app con la sesión iniciada** va directo al último vehículo.
+- **Cambiar la contraseña** cierra la sesión en los demás dispositivos.
+- **Cerrar sesión** en una pestaña la cierra en todas.
+
+### Corregido
+
+- **Fechas en hora local**: después de las 21, los formularios proponían la fecha
+  del día siguiente, y algunas cargas se mostraban con un día menos.
+- **La sesión ya no se cierra por mala señal** ni por un error del servidor.
+- **"Mantener sesión iniciada" destildado** se respeta al cerrar el navegador.
+- El aviso de una carga nueva muestra el monto en formato argentino.
+- La lista de vehículos ya no olvida el grupo ante un error de conexión.
+
 ## [1.1.2] — 2026-12-22
 
 Calidad de código e integración continua. No cambia el funcionamiento de la app.
