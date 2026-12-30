@@ -470,6 +470,31 @@ def test_joining_while_the_last_member_leaves_a_group_without_vehicles(make_user
         assert GroupMembership.objects.get(group=group, user=ana, is_active=True).role == "owner"
 
 
+@pytest.mark.parametrize("change", [{"role": "member"}, {"remove": True}], ids=str)
+def test_changing_a_member_while_the_owner_hands_the_group_over(make_user, monkeypatch, change):
+    """Lucía abandona el grupo, que pasa a Sofía, y en el medio le cambia el rol
+    o la da de baja. Antes el permiso de Lucía se miraba sin el bloqueo: valía
+    aunque ya no fuera la dueña, y el grupo quedaba sin ninguno."""
+    lucia = make_user("Lucía", "lucia.sinauto@test.com")
+    sofia = make_user("Sofía", "sofia.sinauto@test.com")
+    ana = make_user("Ana", "ana.sinauto@test.com")
+    group = group_without_vehicles(lucia, sofia, ana)
+    inside = pause_before(monkeypatch, GroupMembership, "save")
+
+    left, changed = run_concurrently(
+        leave(lucia, group),
+        lambda: client_for(lucia).patch(
+            f"/api/groups/{group.id}/members/{sofia.id}/", change, format="json"
+        ),
+        after=inside,
+    )
+
+    # si el cambio entró primero vale, y el grupo queda a cargo de quien siga
+    assert left.status_code == 200, left.data
+    assert changed.status_code in (200, 403), changed.data
+    assert group.members.filter(role="owner", is_active=True).count() == 1
+
+
 def test_joining_with_the_code_that_is_being_replaced(make_user, monkeypatch):
     """Sofía genera un código nuevo mientras Ana se une con el anterior.
     Antes Ana entraba igual; ahora espera y el código viejo ya no sirve.

@@ -300,18 +300,19 @@ class GroupViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["patch"], url_path="members/(?P<user_id>[^/.]+)")
     def update_member(self, request, pk=None, user_id=None):
         group = self.get_object()
-        acting_membership = get_membership(request.user, group)
-        if acting_membership is None or acting_membership.role not in ("owner", "admin"):
-            return Response(
-                {"detail": "No tenés permiso para modificar miembros de este grupo"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         with transaction.atomic():
             # primero los vehículos y después el grupo, como toda escritura
             group = services.lock_group(group.pk)
             if group is None:
                 raise NotFound()
+            # el permiso se mira ya con el bloqueo: mientras se esperaba, quien
+            # pide pudo salir del grupo o dejar de ser el dueño
+            acting_membership = get_membership(request.user, group)
+            if acting_membership is None or acting_membership.role not in ("owner", "admin"):
+                return Response(
+                    {"detail": "No tenés permiso para modificar miembros de este grupo"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             return self._change_member(request, group, acting_membership, user_id)
 
     def _change_member(self, request, group, acting_membership, user_id):
@@ -320,6 +321,17 @@ class GroupViewSet(viewsets.ModelViewSet):
         ).first()
         if target is None:
             return Response({"detail": "Miembro no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+
+        if target.role == "owner" and acting_membership.role == "owner":
+            # hay un solo dueño, así que es quien pide: el grupo quedaría sin ninguno
+            return Response(
+                {
+                    "detail": "Sos el dueño del grupo: no podés cambiar tu rol ni darte de baja. "
+                    'Si querés irte, usá "Abandonar este grupo" y otro integrante pasa a ser '
+                    "el dueño."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         new_role = request.data.get("role")
         if new_role:
