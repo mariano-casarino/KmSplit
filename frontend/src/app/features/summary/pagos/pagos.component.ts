@@ -18,8 +18,7 @@ import { GroupRole } from '../../../core/models/group.model';
 import { Settlement, SettlementDetail } from '../../../core/models/settlement.model';
 import { Dashboard } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
-import { FuelLoadService } from '../../../core/services/fuel-load.service';
-import { MarkPaidService } from '../../../core/services/mark-paid.service';
+import { SettlementActionsService } from '../../../core/services/settlement-actions.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { bringIntoView } from '../../../core/utils/bring-into-view';
 import { formatDate } from '../../../core/utils/dates';
@@ -56,8 +55,7 @@ export class PagosComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private vehicleService = inject(VehicleService);
-  private markPaid = inject(MarkPaidService);
-  private fuelLoadService = inject(FuelLoadService);
+  private actions = inject(SettlementActionsService);
   private auth = inject(AuthService);
 
   vehicleId = Number(this.route.snapshot.paramMap.get('id'));
@@ -275,34 +273,32 @@ export class PagosComponent implements OnInit {
     if (!s) return;
     this.deleting.set(true);
     this.actionError.set(null);
-    this.fuelLoadService.delete(s.fuel_load).subscribe({
-      next: () => {
+    this.actions.deleteLoad(s).subscribe(({ dashboard, error, gone }) => {
+      // después del primer aviso, la relectura solo actualiza la lista
+      if (this.deleting() || gone) {
         this.deleting.set(false);
         this.deleteDialog.set(false);
         this.pendingDelete.set(null);
-        // Quitamos la tarjeta sin salir de Cargas; el resto de las
-        // liquidaciones no cambia (sólo se puede borrar la última).
-        this.settlements.update((list) => list.filter((x) => x.id !== s.id));
-        this.fuelLoadsById.update((map) => {
-          const next = new Map(map);
-          next.delete(s.fuel_load);
-          return next;
-        });
-        this.expandedIds.update((set) => {
-          const next = new Set(set);
-          next.delete(s.id);
-          return next;
-        });
-        this.vehicleService.invalidate(this.vehicleId);
-      },
-      error: () => {
-        this.deleting.set(false);
-        this.deleteDialog.set(false);
-        this.pendingDelete.set(null);
-        this.actionError.set(
-          'No se pudo eliminar la carga. Quizás dejó de ser la última carga del vehículo.',
-        );
-      },
+        this.actionError.set(error);
+      }
+      if (dashboard) this.show(dashboard);
+      else if (gone || !error) this.removeCard(s);
+    });
+  }
+
+  /** Quita la tarjeta sin salir de Cargas; el resto de las liquidaciones no
+   *  cambia (sólo se puede borrar la última). */
+  private removeCard(s: Settlement): void {
+    this.settlements.update((list) => list.filter((x) => x.id !== s.id));
+    this.fuelLoadsById.update((map) => {
+      const next = new Map(map);
+      next.delete(s.fuel_load);
+      return next;
+    });
+    this.expandedIds.update((set) => {
+      const next = new Set(set);
+      next.delete(s.id);
+      return next;
     });
   }
 
@@ -325,7 +321,7 @@ export class PagosComponent implements OnInit {
     this.markingPaidId.set(detailId);
     this.paidError.set(null);
     this.actionError.set(null);
-    this.markPaid.mark(s, detail, paid).subscribe(({ settlement, dashboard, error, gone }) => {
+    this.actions.markPaid(s, detail, paid).subscribe(({ settlement, dashboard, error, gone }) => {
       this.markingPaidId.set(null);
       if (settlement) {
         this.settlements.update((list) =>

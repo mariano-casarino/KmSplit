@@ -17,7 +17,6 @@ import { SettlementDetailComponent } from './settlement-detail/settlement-detail
 class OtherStub {}
 
 const LIST = '/vehiculo/3/resumen/pagos';
-const URL = '/vehiculo/3/liquidacion/9';
 
 function settlement(id: number) {
   const detail = (user: number, user_name: string, amount_owed: number, paid: boolean) => ({
@@ -61,7 +60,10 @@ function dashboard(...ids: number[]) {
   };
 }
 
-describe('Eliminar la carga desde Liquidación', () => {
+describe.each([
+  ['Liquidación', '/vehiculo/3/liquidacion/9'],
+  ['Cargas', LIST],
+])('Eliminar la carga desde %s', (screen, URL) => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
 
@@ -128,12 +130,15 @@ describe('Eliminar la carga desde Liquidación', () => {
     harness.detectChanges();
   }
 
+  const dialog = () => document.querySelector('app-confirm-dialog');
+  const cards = () => harness.routeNativeElement!.querySelectorAll('.settlement-card').length;
+
   /** La liquidación sigue entera, sin el diálogo. */
   function expectScreen(): void {
     expect(url()).toBe(URL);
     expect(text()).toContain('900 → 1.000');
     expect(harness.routeNativeElement!.querySelectorAll('.detail-row')).toHaveLength(2);
-    expect(document.querySelector('app-confirm-dialog')).toBeNull();
+    expect(dialog()).toBeNull();
   }
 
   it.each([0, 500, 503])('con un error %i avisa sin perder la pantalla', (status) => {
@@ -159,7 +164,25 @@ describe('Eliminar la carga desde Liquidación', () => {
     expect(notice()).toBeUndefined();
     again.flush(null);
     await harness.fixture.whenStable();
-    expect(url()).toBe('/vehiculo/3/historial');
+    settle();
+    expect(dialog()).toBeNull();
+    if (screen === 'Cargas') {
+      expect(url()).toBe(LIST);
+      expect(notice()).toBeUndefined();
+      expect(cards()).toBe(1);
+    } else {
+      expect(url()).toBe('/vehiculo/3/historial');
+    }
+  });
+
+  it('si vuelve a tocar Eliminar antes de la relectura, no le cierra el diálogo', () => {
+    fail(remove(), 503);
+    deleteButton()!.click();
+    dashboardRequest().flush(dashboard(9, 8));
+    settle();
+
+    expect(dialog()).not.toBeNull();
+    expect(notice()).toBeUndefined();
   });
 
   it('si ya no es la última carga, lo explica y saca los botones', () => {
@@ -174,13 +197,14 @@ describe('Eliminar la carga desde Liquidación', () => {
 
   it('si otro ya la había eliminado, avisa en la lista', async () => {
     fail(remove(), 404);
-    await harness.fixture.whenStable();
     dashboardRequest().flush(dashboard(8));
+    await harness.fixture.whenStable();
     settle();
 
     expect(url()).toBe(LIST);
     expect(notice()).toBe('Esa liquidación ya no existe: se eliminó la carga.');
-    expect(harness.routeNativeElement!.querySelectorAll('.settlement-card')).toHaveLength(1);
+    expect(cards()).toBe(1);
+    expect(dialog()).toBeNull();
   });
 
   it('si se eliminó pero se perdió la respuesta, también', async () => {
@@ -191,7 +215,19 @@ describe('Eliminar la carga desde Liquidación', () => {
 
     expect(url()).toBe(LIST);
     expect(notice()).toBe('Esa liquidación ya no existe: se eliminó la carga.');
+    expect(cards()).toBe(1);
   });
+
+  if (screen === 'Cargas') {
+    it('si ya la habían eliminado y no se puede releer, la saca de la lista igual', () => {
+      fail(remove(), 404);
+      fail(dashboardRequest(), 503);
+      settle();
+
+      expect(notice()).toBe('Esa liquidación ya no existe: se eliminó la carga.');
+      expect(cards()).toBe(1);
+    });
+  }
 
   it('si la sesión venció no relee: eso manda al login', () => {
     fail(remove(), 401);
@@ -209,7 +245,7 @@ describe('Eliminar la carga desde Liquidación', () => {
     harness.detectChanges();
     expect(notice()).toBeUndefined();
 
-    reread.flush(dashboard(9, 8));
+    expect(reread.cancelled).toBe(true);
     settle();
     expect(lucia().classList.contains('checked')).toBe(true);
   });
@@ -222,6 +258,7 @@ describe('Eliminar la carga desde Liquidación', () => {
       expect(pending.cancelled).toBe(false); // la carga se elimina igual
       if (status === 204) pending.flush(null);
       else fail(pending, status);
+      http.match((r) => r.url.endsWith('/dashboard/')).forEach((req) => req.flush(dashboard(8)));
       await harness.fixture.whenStable();
       expect(url()).toBe('/vehiculo/3/viaje');
     },

@@ -1,5 +1,4 @@
 import { CommonModule } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +11,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 
@@ -21,7 +19,10 @@ import { Settlement, SettlementDetail } from '../../../core/models/settlement.mo
 import { Dashboard } from '../../../core/models/vehicle.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { FuelLoadService } from '../../../core/services/fuel-load.service';
-import { MarkPaidService, SETTLEMENT_GONE } from '../../../core/services/mark-paid.service';
+import {
+  SETTLEMENT_GONE,
+  SettlementActionsService,
+} from '../../../core/services/settlement-actions.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { bringIntoView } from '../../../core/utils/bring-into-view';
 import { formatDate } from '../../../core/utils/dates';
@@ -50,7 +51,7 @@ import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-d
 export class SettlementDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private markPaid = inject(MarkPaidService);
+  private actions = inject(SettlementActionsService);
   private fuelLoadService = inject(FuelLoadService);
   private vehicleService = inject(VehicleService);
   private auth = inject(AuthService);
@@ -242,7 +243,7 @@ export class SettlementDetailComponent implements OnInit {
     this.markingPaidId.set(detailId);
     this.paidError.set(null);
     this.deleteError.set(null);
-    this.markPaid.mark(current, detail, paid).subscribe((result) => {
+    this.actions.markPaid(current, detail, paid).subscribe((result) => {
       // si ya se fue de esta pantalla, no lo lleva a otra
       if (this.destroyRef.destroyed) return;
       this.markingPaidId.set(null);
@@ -256,14 +257,10 @@ export class SettlementDetailComponent implements OnInit {
     });
   }
 
-  /** Muestra lo que se volvió a leer, o sale si la liquidación ya no está. */
+  /** Muestra lo que se volvió a leer. */
   private refresh(dashboard: Dashboard): void {
     const settlement = this.show(dashboard);
-    if (!settlement) {
-      this.leaveDeleted();
-      return;
-    }
-    const load = dashboard.fuel_loads.find((f) => f.id === settlement.fuel_load);
+    const load = dashboard.fuel_loads.find((f) => f.id === settlement?.fuel_load);
     if (load) this.fuelLoad.set(load);
   }
 
@@ -311,47 +308,23 @@ export class SettlementDetailComponent implements OnInit {
     const settlement = this.settlement();
     if (!settlement) return;
     this.deleting.set(true);
-    this.fuelLoadService.delete(settlement.fuel_load).subscribe({
-      next: () => {
-        // borramos una carga -> sus viajes/liquidaciones salen del dashboard
-        this.vehicleService.invalidate(this.vehicleId);
-        if (this.destroyRef.destroyed) return;
+    this.actions.deleteLoad(settlement).subscribe(({ dashboard, error, gone }) => {
+      if (this.destroyRef.destroyed) return;
+      if (gone) {
+        this.leaveDeleted();
+        return;
+      }
+      // después del primer aviso, la relectura solo actualiza la pantalla
+      if (this.deleting()) {
         this.deleting.set(false);
-        this.router.navigate(this.backRoute());
-      },
-      error: (error: HttpErrorResponse) => {
-        this.vehicleService.invalidate(this.vehicleId);
-        if (this.destroyRef.destroyed) return;
-        this.deleting.set(false);
-        this.deleteDialog.set(false);
-        if (error.status === 404) {
-          this.leaveDeleted();
+        if (!error) {
+          this.router.navigate(this.backRoute());
           return;
         }
-        this.deleteError.set(
-          error.status === 403
-            ? 'No se pudo eliminar la carga. Quizás dejó de ser la última carga del vehículo.'
-            : 'No pudimos eliminar la carga. Probá de nuevo.',
-        );
-        // con 401 la sesión venció: ya se está yendo al login
-        if (error.status !== 401) this.rereadAfterDelete(settlement);
-      },
+        this.deleteDialog.set(false);
+        this.deleteError.set(error);
+      }
+      if (dashboard) this.refresh(dashboard);
     });
-  }
-
-  /** Puede haberse perdido solo la respuesta, con la carga ya eliminada, o haber
-   *  una carga más nueva: ahí los botones no van más. */
-  private rereadAfterDelete(before: Settlement): void {
-    this.vehicleService
-      .dashboard(this.vehicleId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (dashboard) => {
-          // si mientras tanto tildó un pago, lo que se leyó puede ser anterior
-          if (this.settlement() === before) this.refresh(dashboard);
-        },
-        // queda el aviso y lo que ya estaba en pantalla
-        error: () => undefined,
-      });
   }
 }
